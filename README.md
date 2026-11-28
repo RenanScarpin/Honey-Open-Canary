@@ -4,6 +4,8 @@ SSH/Telnet honeypot that captures attacker sessions and serves them in a live we
 
 **Stack:** Cowrie → PostgreSQL → Rust (axum) → Nginx (SSL + reCAPTCHA)
 
+It also has a Semantic Web publication that adds a public `/sparql` endpoint backed by Ontop and read-only PostgreSQL access. The implementation follows `UCO`, `PROV-O` and `R2RML` vocabularies, and a new [application ontology](https://github.com/OGabiruuu/honeypotOntology) for honeypot federation.
+
 Cowrie listens on 2222/2223 (redirected from 22/23 via iptables). Sessions, logins, commands, and downloads go to PostgreSQL. Stats and wordlists are precomputed by background workers and served instantly by the web server.
 
 ---
