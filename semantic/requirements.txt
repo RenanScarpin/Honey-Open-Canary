@@ -1,0 +1,3 @@
+# Offline configuration checks, dependency acquisition, and tests only; not endpoint runtime.
+rdflib==7.1.4
+pyparsing==3.3.3

@@ -1,0 +1,166 @@
+# Honey semantic publication
+
+Ontop translates SPARQL queries into read-only SQL over the existing PostgreSQL database. The R2RML and metadata remain explicit, versioned templates. A small startup renderer replaces their identity markers; it does not construct semantic rules, SQL, ontology definitions, or JDBC settings. Query execution does not call Python, and no capture tables, functions, schemas, or extensions are changed.
+
+The public /sparql route is provided by the existing Nginx HTTPS server. Instance identifiers use /data/ paths, but their HTTP description handler remains pending. No production deployment is configured or performed by these files.
+
+## File responsibilities
+
+| File | Responsibility |
+|---|---|
+| mapping.ttl | Versioned R2RML template: logical SQL tables, canonical identity names, classes, and predicates. Only identity/publication markers are substituted. |
+| ontop.properties.example | Connection example. Copy to the ignored ontop.properties and fill it manually. |
+| facts.ttl.example | Versioned installation/dataset metadata template. Identity values are substituted at startup. |
+| semantic-rendered volume | Final mapping.ttl and facts.ttl, mounted read-only by Ontop. |
+| ../honeypotOntology/ontology | Original ontology modules mounted separately; their imports are preserved. |
+| cache/catalog.xml | Offline resolution of external imports, followed by the original local ontology catalog. |
+| dependencies.py | Explicit dependency acquisition/integrity check before deployment or an ontology update. |
+| identity.py | Explicit initial identity generation and deterministic marker substitution using existing configuration. |
+| check_config.py | Optional offline consistency checks of rendered files and the manual JDBC properties. |
+| database-role.sql | Explicit administrative provisioning of the reader role. |
+
+The ontology is the source of class/property definitions and named authentication outcomes. The mapping refers to those terms. The facts file contains only installation-specific assertions; it does not repeat AuthenticationAccepted or AuthenticationRejected declarations.
+
+UCO and PROV-O are loaded through the ontology's versioned imports. The mapping preserves observation information, source records, and session context as distinct resources. Evidential support does not automatically assert a PROV derivation or a UCO action status.
+
+## One-time configuration
+
+Run these commands from the honey directory. Keep the ontology repository available as its sibling honeypotOntology.
+
+    python3 -m venv semantic/.venv
+    semantic/.venv/bin/python -m pip install -r semantic/requirements.txt
+    cp semantic/ontop.properties.example semantic/ontop.properties
+
+Generate identities once for a genuinely new installation/source:
+
+    python3 semantic/identity.py --new
+
+Copy the printed SEMANTIC_DEPLOYMENT_ID and SEMANTIC_SOURCE_NAMESPACE_UUID values into the existing .env. Keep TARGET_HOST configured as the dashboard publication domain. Persist and back up these values; startup must reuse them, including after the generated volume is recreated. The additional hexadecimal namespace and dataset UUID printed by the helper are derived values for inspection, not extra settings to maintain.
+
+For an existing installation, retain its identities. The helper can print the corresponding namespace encoding and dataset UUID without rotating them:
+
+    python3 semantic/identity.py --deployment EXISTING_DEPLOYMENT_UUID --namespace EXISTING_SOURCE_NAMESPACE_UUID
+
+The renderer fills these markers in memory without modifying either template:
+
+| Marker | Value |
+|---|---|
+| __PUBLIC_HOST__ | The dashboard host configured as TARGET_HOST, without a scheme or path. |
+| __DEPLOYMENT_UUID__ | Persistent installation UUID. |
+| __SOURCE_NAMESPACE_UUID__ | Persistent source lifecycle UUID, with hyphens. |
+| __SOURCE_NAMESPACE_HEX__ | The same source UUID's 32 hexadecimal digits, without hyphens. |
+| __DATASET_UUID__ | Deterministic UUIDv8 for the logical dataset, derived from the source namespace. |
+
+Fill ontop.properties with the real JDBC host/port/database and reader password. It follows Java Properties escaping rules, including escaping literal backslashes. Keep this credential file outside version control.
+
+The same configured identities fill the dashboard host, resource IRIs, namespace literals, SQL namespace bytes, and metadata links consistently. Rendering fails on missing identities, invalid UUIDs/hosts, unknown remaining markers, or an output path that would overwrite a source template. It never generates random identities as a fallback. R2RML column placeholders such as {record_uuid} remain intact for Ontop.
+
+Normal startup writes the two final files to the semantic-rendered volume. For an optional local inspection and consistency check, render a copy using the same Compose environment:
+
+    mkdir -p semantic/generated/runtime
+    docker compose run --rm --build -v ./semantic/generated/runtime:/generated semantic-render
+    semantic/.venv/bin/python semantic/check_config.py --target-host YOUR_DASHBOARD_HOST
+
+Alternatively, run identity.py --render with --host, --deployment, and --namespace explicitly; it writes to semantic/generated/runtime by default. The checker's defaults point to that local directory and the manually maintained semantic/ontop.properties. No database connection is needed for the check.
+
+The checker verifies UUID syntax, source namespace agreement, deployment/dataset relationships, publication bases, unfilled markers, and required connection settings. It does not prove global uniqueness or detect the reuse of old source keys for unrelated records.
+
+## Dependencies and ontology loading
+
+Prepare the full import closure explicitly:
+
+    semantic/.venv/bin/python semantic/dependencies.py
+
+This fetches the pinned UCO 1.5.0 and dated PROV-O dependencies, resolves the broken Collections Ontology PURL using its official repository at commit 619e7b02646321174635fd04be658e338bf7d1d7, and follows the remaining transitive imports. Preserve the cache and its manifest, especially for unversioned upstream documents.
+
+To verify the existing cache without downloading anything:
+
+    semantic/.venv/bin/python semantic/dependencies.py --offline
+
+The utility writes the external XML catalog and integrity manifest. It does not merge ontologies, remove imports, define instances, write SQL, or generate R2RML. The catalog paths match the sibling ontology/cache mounts in Compose. Ontop opens the original honeypot.ttl entry point with that catalog.
+
+Ontop mounts the ontology, cache, rendered mapping/facts, and properties read-only. It loads configuration at startup. Semantic rule changes are made in the templates; changing the source schema or ontology does not automatically adapt those rules. Dependency acquisition and ontology handling remain separate from identity substitution.
+
+Ontop provides OWL 2 QL inference, not complete OWL 2 DL reasoning. Imported constructs outside its supported profile may be logged as unsupported. Validation using shapes is reserved for a future project iteration; no shape engine or shape tests are included here.
+
+## Reader role and startup
+
+Provision the dedicated database reader explicitly before the first endpoint start:
+
+    docker compose --profile semantic-admin run --rm semantic-db-init
+
+Set SEMANTIC_DB_PASSWORD for this administrative command, and enter the same reader password in ontop.properties. The command grants SELECT on public.auth and public.sessions, with default read-only transactions, a 15-second statement timeout, and a 3-second lock timeout. It creates/configures only the dedicated role and grants; it does not migrate capture schema objects. A reused role must not carry unrelated privileges.
+
+The role setup is an optional Compose profile. Normal endpoint startup has no dependency on this administrative service. It waits for semantic-render to finish substituting the configured identities before loading the final files.
+
+    docker compose up -d --build ontop
+    docker compose up -d --build nginx
+
+PostgreSQL remains on loopback. Ontop listens on 127.0.0.1:8380; Nginx exposes /sparql on the existing dashboard domain, without a reCAPTCHA requirement. Missing manual configuration files fail the bind mounts rather than being created as directories.
+
+After editing templates or identity settings, explicitly render and recreate the endpoint:
+
+    docker compose run --rm semantic-render
+    docker compose up -d --force-recreate ontop
+
+Restarting the Ontop container alone does not rerun marker substitution. Do not change persistent identity settings as part of routine maintenance. JDBC settings remain manual and are never rewritten by identity.py.
+
+## Identity and mapping contract
+
+Every logical source is associated with one registered installation. Check this association before publishing existing data; sensor labels do not establish installation identity.
+
+The installation IRI is:
+
+    https://PUBLIC_HOST/data/deployments/DEPLOYMENT_UUID
+
+Named resources append /datasets/{uuid}, /records/{uuid}, /observations/{uuid}, or /sessions/{uuid}. UUIDv8 uses SHA-256(namespace UUID bytes + canonical UTF-8 name), retains the first 16 bytes, and sets version 8 and RFC variant bits, following RFC 9562 Appendix B.2.
+
+The calculation is written directly in the SELECT expressions inside mapping.ttl. No SQL helper function is installed. Its source names are:
+
+| Resource | Name within the source namespace |
+|---|---|
+| Logical dataset | dataset:logical-current-v1 |
+| Authentication record | record-v1:public.auth:id:int4:{id} |
+| Authentication observation | observation:authentication-v1:public.auth:id:int4:{id} |
+| Session record | record-v1:public.sessions:id:bpchar:{id} |
+| Session observation | observation:session-state-v1:public.sessions:id:bpchar:{id} |
+| Session context | session-v1:public.sessions:id:bpchar:{id} |
+
+Locators use locator-v1:public.auth:id:int4:{id} and locator-v1:public.sessions:id:bpchar:{id}. Integer keys use decimal text. PostgreSQL CHAR-to-text conversion removes type padding; no additional trimming, case folding, or Unicode normalization is applied. A fixed prefix followed by one final key has unambiguous boundaries.
+
+Record and observation identities remain stable when current field values change. Changed mapping interpretations require an explicit new observation-rule version in the SQL. A replaced source or unrelated key reuse requires a new source lifecycle. Preserve identities across ordinary restarts and continuity-preserving restores. This mode retains no historical revisions and provides no cross-request snapshot guarantee.
+
+Authentication observations expose stored usernames, passwords, timestamps, and named outcomes. SQL true maps to AuthenticationAccepted, false to AuthenticationRejected, and NULL yields no outcome triple. Empty strings remain empty. The source's original missing/empty distinctions cannot be reconstructed after producer substitutions. Authentication method, network context, protocol defaults, original event IDs, and generation/derivation processes are not invented.
+
+Session state observations expose available start/end times, separate records, and a shared session context. Matching keys or credentials across sources do not establish shared sessions or actors. Distinct source records with equal contents retain distinct identities.
+
+The PostgreSQL-specific UUID expressions may be treated as black-box logical tables by Ontop. The explicit metadata-retrieval property allows read-only probes for column types. Optimizer pushdown may be limited; production-scale performance still requires measurement. No new indexes are installed.
+
+## Querying
+
+Run from honey, replacing the host:
+
+    curl --get 'https://YOUR_DASHBOARD_HOST/sparql' --data-urlencode 'query=ASK {}' -H 'Accept: application/sparql-results+json'
+    curl 'https://YOUR_DASHBOARD_HOST/sparql' --data-urlencode 'query@semantic/queries/authentications.rq' -H 'Accept: application/sparql-results+json'
+
+The queries directory also includes traceability, accepted sessions, and shared credentials. The cross-deployment query requires a future federator with two independent sources; this endpoint does not create that federation.
+
+## Isolated tests
+
+Run from the parent project directory:
+
+    honey/semantic/.venv/bin/python honey/semantic/dependencies.py --offline
+    honey/semantic/.venv/bin/python -m unittest discover -s honey/semantic/tests -p test_contract.py -v
+    honey/semantic/.venv/bin/python honey/semantic/tests/configure.py
+    docker compose -f honey/semantic/tests/compose.yml up -d --build --wait
+    env HONEY_SEMANTIC_INTEGRATION=1 honey/semantic/.venv/bin/python -m unittest discover -s honey/semantic/tests -p test_endpoint.py -v
+
+On a fresh checkout, install the two development requirements and run dependency preparation without --offline first.
+
+The fixture runs the production renderer with fixed synthetic identifiers and the actual versioned templates. It does not construct mapping rules or alter production files. Its JDBC properties are written explicitly in tests/ontop.properties. The isolated Nginx serves HTTPS on 127.0.0.1:18443 with the honey.test Host header and a self-signed certificate; only the synthetic test client disables certificate verification.
+
+Tests exercise unchanged templates, repeatable rendering, invalid/unfilled inputs, the template SQL against the RFC UUID vector and an independent Python calculation, read-only privileges, null/empty fields, traceability, current-state identity, imported outcome individuals without repeated facts, and superclass inference from the ontology.
+
+Stop and remove the synthetic fixture when finished:
+
+    docker compose -f honey/semantic/tests/compose.yml down --volumes

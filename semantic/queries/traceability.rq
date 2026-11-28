@@ -1,0 +1,12 @@
+PREFIX evidence: <https://example.org/honeypot/evidence/>
+
+SELECT ?observation ?deployment ?record ?dataset ?locator
+WHERE {
+    ?observation a evidence:AuthenticationObservation ;
+        evidence:observedAtDeployment ?deployment ;
+        evidence:supportedByRecord ?record .
+    ?record evidence:inSourceDataset ?dataset ;
+        evidence:recordLocator ?locator .
+}
+ORDER BY ?deployment ?observation
+LIMIT 100

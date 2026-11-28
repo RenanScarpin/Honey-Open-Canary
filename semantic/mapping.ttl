@@ -1,0 +1,183 @@
+@prefix rr: <http://www.w3.org/ns/r2rml#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix evidence: <https://example.org/honeypot/evidence/> .
+@prefix inter: <https://example.org/honeypot/interaction/> .
+@prefix map: <urn:honey:mapping:> .
+@prefix deployment: <https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__> .
+@prefix dataset: <https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/datasets/__DATASET_UUID__> .
+
+# identity.py fills only the five identity/publication markers before Ontop starts.
+# __SOURCE_NAMESPACE_UUID__ includes hyphens; __SOURCE_NAMESPACE_HEX__ is its 32 hex digits.
+# Keep the canonical name encodings stable. Semantic changes require a new observation rule.
+# UUIDv8 uses the first 128 SHA-256 bits, with the RFC version and variant bits set.
+# These logical tables are SELECT queries, not database views or installed functions.
+
+map:authRecord
+    a rr:TriplesMap ;
+    rr:logicalTable map:authSQL ;
+    rr:subjectMap [
+        rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/records/{record_uuid}" ;
+        rr:class evidence:SourceRecord
+    ] ;
+    rr:predicateObjectMap [
+        rr:predicate evidence:inSourceDataset ; rr:object dataset:
+    ], [
+        rr:predicate evidence:recordLocator ; rr:objectMap [ rr:column "locator" ; rr:datatype xsd:string ]
+    ], [
+        rr:predicate evidence:localIdentifier ; rr:objectMap [ rr:column "local_id" ; rr:datatype xsd:string ]
+    ] .
+
+map:authObservation
+    a rr:TriplesMap ;
+    rr:logicalTable map:authSQL ;
+    rr:subjectMap [
+        rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/observations/{observation_uuid}" ;
+        rr:class evidence:AuthenticationObservation
+    ] ;
+    rr:predicateObjectMap [
+        rr:predicate evidence:observedAtDeployment ; rr:object deployment:
+    ], [
+        rr:predicate evidence:supportedByRecord ;
+        rr:objectMap [ rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/records/{record_uuid}" ]
+    ], [
+        rr:predicate evidence:inSession ;
+        rr:objectMap [ rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/sessions/{session_uuid}" ]
+    ], [
+        rr:predicate evidence:presentedUsername ; rr:objectMap [ rr:column "username" ; rr:datatype xsd:string ]
+    ], [
+        rr:predicate evidence:presentedPassword ; rr:objectMap [ rr:column "password" ; rr:datatype xsd:string ]
+    ], [
+        rr:predicate evidence:observedAtTime ; rr:objectMap [ rr:column "observed_at" ; rr:datatype xsd:dateTime ]
+    ], [
+        rr:predicate evidence:authenticationOutcome ; rr:objectMap [ rr:column "outcome" ; rr:termType rr:IRI ]
+    ] .
+
+map:sessionRecord
+    a rr:TriplesMap ;
+    rr:logicalTable map:sessionsSQL ;
+    rr:subjectMap [
+        rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/records/{record_uuid}" ;
+        rr:class evidence:SourceRecord
+    ] ;
+    rr:predicateObjectMap [
+        rr:predicate evidence:inSourceDataset ; rr:object dataset:
+    ], [
+        rr:predicate evidence:recordLocator ; rr:objectMap [ rr:column "locator" ; rr:datatype xsd:string ]
+    ], [
+        rr:predicate evidence:localIdentifier ; rr:objectMap [ rr:column "local_id" ; rr:datatype xsd:string ]
+    ] .
+
+map:sessionObservation
+    a rr:TriplesMap ;
+    rr:logicalTable map:sessionsSQL ;
+    rr:subjectMap [
+        rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/observations/{observation_uuid}" ;
+        rr:class evidence:SessionObservation
+    ] ;
+    rr:predicateObjectMap [
+        rr:predicate evidence:observedAtDeployment ; rr:object deployment:
+    ], [
+        rr:predicate evidence:supportedByRecord ;
+        rr:objectMap [ rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/records/{record_uuid}" ]
+    ], [
+        rr:predicate evidence:inSession ;
+        rr:objectMap [ rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/sessions/{session_uuid}" ]
+    ], [
+        rr:predicate evidence:describes ;
+        rr:objectMap [ rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/sessions/{session_uuid}" ]
+    ], [
+        rr:predicate evidence:reportedStartTime ; rr:objectMap [ rr:column "start_time" ; rr:datatype xsd:dateTime ]
+    ], [
+        rr:predicate evidence:reportedEndTime ; rr:objectMap [ rr:column "end_time" ; rr:datatype xsd:dateTime ]
+    ] .
+
+map:sessionContext
+    a rr:TriplesMap ;
+    rr:logicalTable map:sessionKeysSQL ;
+    rr:subjectMap [
+        rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/sessions/{session_uuid}" ;
+        rr:class inter:Session
+    ] ;
+    rr:predicateObjectMap [
+        rr:predicate inter:sessionIdentifier ; rr:objectMap [ rr:column "session_key" ; rr:datatype xsd:string ]
+    ], [
+        rr:predicate inter:sessionScope ; rr:object "__SOURCE_NAMESPACE_UUID__"
+    ], [
+        rr:predicate inter:sessionAtDeployment ; rr:object deployment:
+    ] .
+
+map:authSQL rr:sqlQuery """
+SELECT source_values.*,
+    (substr(record_hash, 1, 8) || '-' || substr(record_hash, 9, 4) || '-8' ||
+     substr(record_hash, 14, 3) || '-' ||
+     substr('89ab', ((('x' || substr(record_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
+     substr(record_hash, 18, 3) || '-' || substr(record_hash, 21, 12)) AS record_uuid,
+    (substr(observation_hash, 1, 8) || '-' || substr(observation_hash, 9, 4) || '-8' ||
+     substr(observation_hash, 14, 3) || '-' ||
+     substr('89ab', ((('x' || substr(observation_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
+     substr(observation_hash, 18, 3) || '-' || substr(observation_hash, 21, 12)) AS observation_uuid,
+    (substr(session_hash, 1, 8) || '-' || substr(session_hash, 9, 4) || '-8' ||
+     substr(session_hash, 14, 3) || '-' ||
+     substr('89ab', ((('x' || substr(session_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
+     substr(session_hash, 18, 3) || '-' || substr(session_hash, 21, 12)) AS session_uuid
+FROM (
+    SELECT a.id::text AS local_id,
+        'locator-v1:public.auth:id:int4:' || a.id::text AS locator,
+        a.username, a.password, a."timestamp" AS observed_at,
+        CASE WHEN a.success IS TRUE THEN 'https://example.org/honeypot/evidence/AuthenticationAccepted'
+             WHEN a.success IS FALSE THEN 'https://example.org/honeypot/evidence/AuthenticationRejected'
+        END AS outcome,
+        encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
+            convert_to('record-v1:public.auth:id:int4:' || a.id::text, 'UTF8')), 'hex') AS record_hash,
+        encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
+            convert_to('observation:authentication-v1:public.auth:id:int4:' || a.id::text, 'UTF8')), 'hex') AS observation_hash,
+        encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
+            convert_to('session-v1:public.sessions:id:bpchar:' || a.session::text, 'UTF8')), 'hex') AS session_hash
+    FROM public.auth a
+) source_values
+""" .
+
+map:sessionsSQL rr:sqlQuery """
+SELECT source_values.*,
+    (substr(record_hash, 1, 8) || '-' || substr(record_hash, 9, 4) || '-8' ||
+     substr(record_hash, 14, 3) || '-' ||
+     substr('89ab', ((('x' || substr(record_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
+     substr(record_hash, 18, 3) || '-' || substr(record_hash, 21, 12)) AS record_uuid,
+    (substr(observation_hash, 1, 8) || '-' || substr(observation_hash, 9, 4) || '-8' ||
+     substr(observation_hash, 14, 3) || '-' ||
+     substr('89ab', ((('x' || substr(observation_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
+     substr(observation_hash, 18, 3) || '-' || substr(observation_hash, 21, 12)) AS observation_uuid,
+    (substr(session_hash, 1, 8) || '-' || substr(session_hash, 9, 4) || '-8' ||
+     substr(session_hash, 14, 3) || '-' ||
+     substr('89ab', ((('x' || substr(session_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
+     substr(session_hash, 18, 3) || '-' || substr(session_hash, 21, 12)) AS session_uuid
+FROM (
+    SELECT s.id::text AS local_id,
+        'locator-v1:public.sessions:id:bpchar:' || s.id::text AS locator,
+        s.starttime AS start_time, s.endtime AS end_time,
+        encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
+            convert_to('record-v1:public.sessions:id:bpchar:' || s.id::text, 'UTF8')), 'hex') AS record_hash,
+        encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
+            convert_to('observation:session-state-v1:public.sessions:id:bpchar:' || s.id::text, 'UTF8')), 'hex') AS observation_hash,
+        encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
+            convert_to('session-v1:public.sessions:id:bpchar:' || s.id::text, 'UTF8')), 'hex') AS session_hash
+    FROM public.sessions s
+) source_values
+""" .
+
+map:sessionKeysSQL rr:sqlQuery """
+SELECT session_key,
+    (substr(session_hash, 1, 8) || '-' || substr(session_hash, 9, 4) || '-8' ||
+     substr(session_hash, 14, 3) || '-' ||
+     substr('89ab', ((('x' || substr(session_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
+     substr(session_hash, 18, 3) || '-' || substr(session_hash, 21, 12)) AS session_uuid
+FROM (
+    SELECT session_key, encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
+        convert_to('session-v1:public.sessions:id:bpchar:' || session_key, 'UTF8')), 'hex') AS session_hash
+    FROM (
+        SELECT id::text AS session_key FROM public.sessions
+        UNION
+        SELECT session::text FROM public.auth WHERE session IS NOT NULL
+    ) session_keys
+) hashes
+""" .

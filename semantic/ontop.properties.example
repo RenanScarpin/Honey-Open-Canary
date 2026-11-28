@@ -1,0 +1,9 @@
+# Copy to ontop.properties and fill the connection settings manually.
+# Keep the real file outside version control. Java Properties escaping applies.
+jdbc.url=jdbc:postgresql://127.0.0.1:5432/cowrie?ApplicationName=honey-ontop&readOnly=true&readOnlyMode=always
+jdbc.driver=org.postgresql.Driver
+jdbc.user=honey_semantic
+jdbc.password=__READER_PASSWORD__
+
+# The UUID expressions use PostgreSQL-specific syntax in read-only logical tables.
+ontop.allowRetrievingBlackBoxViewMetadataFromDB=true

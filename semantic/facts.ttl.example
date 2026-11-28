@@ -1,0 +1,16 @@
+@prefix evidence: <https://example.org/honeypot/evidence/> .
+@prefix infra: <https://example.org/honeypot/infrastructure/> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix deployment: <https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__> .
+@prefix dataset: <https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/datasets/__DATASET_UUID__> .
+
+# Instance metadata only. Outcome individuals and vocabulary definitions belong to the ontology.
+# identity.py substitutes installation values without changing these assertions.
+deployment:
+    a infra:HoneypotDeployment ;
+    infra:deploymentIdentifier "__DEPLOYMENT_UUID__" .
+
+dataset:
+    a evidence:SourceDataset ;
+    evidence:sourceDeployment deployment: ;
+    rdfs:label "Current SQL state; historical revisions are not retained"@en .
