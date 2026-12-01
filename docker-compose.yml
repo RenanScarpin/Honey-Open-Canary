@@ -90,7 +90,7 @@ services:
     restart: unless-stopped
     network_mode: host
     environment:
-      ONTOP_JAVA_ARGS: -Dserver.address=127.0.0.1
+      ONTOP_JAVA_ARGS: -Dserver.address=127.0.0.1 -Djava.net.preferIPv4Stack=true
     command:
       - --port=8380
       - --mapping=/opt/ontop/input/mapping.ttl
