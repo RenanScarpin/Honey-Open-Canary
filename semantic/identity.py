@@ -10,6 +10,18 @@ from urllib.parse import urlsplit
 import uuid
 
 
+# Installation-level identities remain independent of the SQL source lifecycle.
+INFRASTRUCTURE_NAMES = {
+    "COWRIE_SOFTWARE_UUID": "software:installed-cowrie-v1",
+    "COWRIE_SOFTWARE_FACET_UUID": "facet:installed-cowrie-software-v1",
+    "POSTGRESQL_SOFTWARE_UUID": "software:installed-postgresql-v1",
+    "POSTGRESQL_SOFTWARE_FACET_UUID": "facet:installed-postgresql-software-v1",
+    "ONTOP_SOFTWARE_UUID": "software:installed-ontop-v1",
+    "ONTOP_SOFTWARE_FACET_UUID": "facet:installed-ontop-software-v1",
+    "PRESENTED_ENVIRONMENT_UUID": "environment:presented-v1",
+}
+
+
 def uuid_v8(namespace, name):
     """RFC 9562 Appendix B.2: namespace bytes plus a UTF-8 name."""
     digest = bytearray(
@@ -18,6 +30,11 @@ def uuid_v8(namespace, name):
     digest[6] = (digest[6] & 0x0F) | 0x80
     digest[8] = (digest[8] & 0x3F) | 0x80
     return str(uuid.UUID(bytes=bytes(digest)))
+
+
+def infrastructure_uuids(deployment):
+    """Derive stable component/descriptor UUIDs within the deployment namespace."""
+    return {key: uuid_v8(deployment, name) for key, name in INFRASTRUCTURE_NAMES.items()}
 
 
 def print_identities(namespace, deployment):
@@ -49,6 +66,7 @@ def render_templates(host, deployment, namespace, mapping_template, facts_templa
         "__SOURCE_NAMESPACE_HEX__": namespace.hex,
         "__DATASET_UUID__": uuid_v8(namespace, "dataset:logical-current-v1"),
     }
+    values.update({f"__{key}__": value for key, value in infrastructure_uuids(deployment).items()})
     templates = [(Path(mapping_template), "mapping.ttl"), (Path(facts_template), "facts.ttl")]
     source_paths = {path.resolve() for path, _ in templates}
     documents = {}

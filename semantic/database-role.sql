@@ -19,4 +19,9 @@ ALTER ROLE honey_semantic SET statement_timeout = '15s';
 ALTER ROLE honey_semantic SET lock_timeout = '3s';
 GRANT CONNECT ON DATABASE :"db" TO honey_semantic;
 GRANT USAGE ON SCHEMA public TO honey_semantic;
-GRANT SELECT ON public.auth, public.sessions TO honey_semantic;
+GRANT SELECT ON public.auth, public.sessions, public.clients,
+    public.input, public.ttylog, public.downloads, public.keyfingerprints,
+    public.ip_geo_cache TO honey_semantic;
+
+-- Retire earlier catalog/analytical grants, including existing installations.
+REVOKE SELECT ON public.sensors, public.campaign_events FROM honey_semantic;

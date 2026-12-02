@@ -1,0 +1,24 @@
+PREFIX inter: <https://example.org/honeypot/interaction/>
+PREFIX enrich: <https://example.org/honeypot/enrichment/>
+PREFIX core: <https://ontology.unifiedcyberontology.org/uco/core/>
+PREFIX observable: <https://ontology.unifiedcyberontology.org/uco/observable/>
+
+# Country/ASN describe lookup information, not an actor's identity or location.
+SELECT ?session ?ip ?countryCode ?countryName ?asnNumber ?asnOrganization
+WHERE {
+    ?session a inter:Session ; inter:sessionConnection ?connection .
+    ?connection core:hasFacet/observable:src ?address .
+    ?address core:hasFacet/observable:addressValue ?ip .
+    OPTIONAL {
+        ?country a enrich:CountryEnrichmentResult ; enrich:enrichesObject ?address .
+        OPTIONAL { ?country enrich:countryCode ?countryCode }
+        OPTIONAL { ?country enrich:countryName ?countryName }
+    }
+    OPTIONAL {
+        ?asn a enrich:ASNEnrichmentResult ; enrich:enrichesObject ?address .
+        OPTIONAL { ?asn enrich:asnOrganizationName ?asnOrganization }
+        OPTIONAL { ?asn enrich:autonomousSystem/core:hasFacet/observable:number ?asnNumber }
+    }
+}
+ORDER BY ?session
+LIMIT 100

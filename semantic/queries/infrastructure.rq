@@ -1,0 +1,16 @@
+PREFIX infra: <https://example.org/honeypot/infrastructure/>
+PREFIX core: <https://ontology.unifiedcyberontology.org/uco/core/>
+PREFIX observable: <https://ontology.unifiedcyberontology.org/uco/observable/>
+
+# Curated deployment metadata; the environment describes the presented persona.
+SELECT ?deployment ?software ?name ?version ?environmentName
+WHERE {
+    ?deployment a infra:HoneypotDeployment ; infra:hasSoftware ?software .
+    ?software a observable:Software ; core:name ?name .
+    OPTIONAL { ?software core:hasFacet/observable:version ?version }
+    OPTIONAL {
+        ?deployment infra:presentsEnvironment ?environment .
+        ?environment core:name ?environmentName
+    }
+}
+ORDER BY ?deployment ?name

@@ -9,8 +9,9 @@ The public /sparql route is provided by the existing Nginx HTTPS server. Instanc
 | File | Responsibility |
 |---|---|
 | mapping.ttl | Versioned R2RML template: logical SQL tables, canonical identity names, classes, and predicates. Only identity/publication markers are substituted. |
+| mapping-coverage.md | Implemented table/term associations, interpretation limits, and the procedure for updating an existing endpoint. |
 | ontop.properties.example | Connection example. Copy to the ignored ontop.properties and fill it manually. |
-| facts.ttl | Versioned installation/dataset metadata template. Identity values are substituted at startup. |
+| facts.ttl | Versioned deployment/dataset/software/persona metadata template. Identity values are substituted at startup. |
 | semantic-rendered volume | Final mapping.ttl and facts.ttl, mounted read-only by Ontop. |
 | ../honeypotOntology/ontology | Original ontology modules mounted separately; their imports are preserved. |
 | cache/catalog.xml | Offline resolution of external imports, followed by the original local ontology catalog. |
@@ -19,7 +20,7 @@ The public /sparql route is provided by the existing Nginx HTTPS server. Instanc
 | check_config.py | Optional offline consistency checks of rendered files and the manual JDBC properties. |
 | database-role.sql | Explicit administrative provisioning of the reader role. |
 
-The ontology is the source of class/property definitions and named authentication outcomes. The mapping refers to those terms. The facts file contains only installation-specific assertions; it does not repeat AuthenticationAccepted or AuthenticationRejected declarations.
+The ontology is the source of class/property definitions and named authentication outcomes. The mapping refers to those terms. The facts file contains only installation-specific assertions, including the known software components and presented persona; it does not repeat AuthenticationAccepted or AuthenticationRejected declarations.
 
 UCO and PROV-O are loaded through the ontology's versioned imports. The mapping preserves observation information, source records, and session context as distinct resources. Evidential support does not automatically assert a PROV derivation or a UCO action status.
 
@@ -37,6 +38,8 @@ Generate identities once for a genuinely new installation/source:
 
 Copy the printed SEMANTIC_DEPLOYMENT_ID and SEMANTIC_SOURCE_NAMESPACE_UUID values into the existing .env. Keep TARGET_HOST configured as the dashboard publication domain. Persist and back up these values; startup must reuse them, including after the generated volume is recreated. The additional hexadecimal namespace and dataset UUID printed by the helper are derived values for inspection, not extra settings to maintain.
 
+Preserve the publication domain too: changing TARGET_HOST changes complete instance IRIs despite unchanged UUIDs. Check it against the running endpoint before rerendering an existing installation; domain changes require an explicit publication migration.
+
 For an existing installation, retain its identities. The helper can print the corresponding namespace encoding and dataset UUID without rotating them:
 
     python3 semantic/identity.py --deployment EXISTING_DEPLOYMENT_UUID --namespace EXISTING_SOURCE_NAMESPACE_UUID
@@ -50,6 +53,18 @@ The renderer fills these markers in memory without modifying either template:
 | __SOURCE_NAMESPACE_UUID__ | Persistent source lifecycle UUID, with hyphens. |
 | __SOURCE_NAMESPACE_HEX__ | The same source UUID's 32 hexadecimal digits, without hyphens. |
 | __DATASET_UUID__ | Deterministic UUIDv8 for the logical dataset, derived from the source namespace. |
+
+Infrastructure UUID markers are derived from the persistent deployment UUID rather than the SQL source namespace. They require no additional .env settings:
+
+| Marker | Resource |
+|---|---|
+| __COWRIE_SOFTWARE_UUID__ / __COWRIE_SOFTWARE_FACET_UUID__ | Installed Cowrie component and its SoftwareFacet. |
+| __POSTGRESQL_SOFTWARE_UUID__ / __POSTGRESQL_SOFTWARE_FACET_UUID__ | PostgreSQL component and its SoftwareFacet. |
+| __ONTOP_SOFTWARE_UUID__ / __ONTOP_SOFTWARE_FACET_UUID__ | Ontop component and its SoftwareFacet. |
+| __PRESENTED_ENVIRONMENT_UUID__ | Presented environment/persona. |
+
+These identities survive a SQL source lifecycle change within the same deployment. Their canonical names are explicit in identity.py; the script only computes UUIDs and substitutes markers. The RDF statements and literal values remain manually maintained in facts.ttl. Keep component versions aligned with their Dockerfiles/image tags and the persona name aligned with config/cowrie.cfg. PostgreSQL's declared version is its configured major series, not an asserted minor build.
+
 
 Fill ontop.properties with the real JDBC host/port/database and reader password. It follows Java Properties escaping rules, including escaping literal backslashes. Keep this credential file outside version control.
 
@@ -89,7 +104,9 @@ Provision the dedicated database reader explicitly before the first endpoint sta
 
     docker compose --profile semantic-admin run --rm semantic-db-init
 
-Set SEMANTIC_DB_PASSWORD for this administrative command, and enter the same reader password in ontop.properties. The command grants SELECT on public.auth and public.sessions, with default read-only transactions, a 15-second statement timeout, and a 3-second lock timeout. It creates/configures only the dedicated role and grants; it does not migrate capture schema objects. A reused role must not carry unrelated privileges.
+Set SEMANTIC_DB_PASSWORD for this administrative command, and enter the same reader password in ontop.properties. The command grants SELECT explicitly on the eight mapped tables: auth, sessions, clients, input, ttylog, downloads, keyfingerprints and ip_geo_cache. Default transactions are read-only, with a 15-second statement timeout and a 3-second lock timeout. It creates/configures only the dedicated role and grants; it does not migrate capture schema objects. A reused role must not carry unrelated privileges. The script explicitly revokes the previous SELECT grants on sensors and campaign_events.
+
+Existing installations adopting the expanded mapping must rerun this administrative command before rendering the mapping and recreating Ontop. Keep the existing identity settings and reader password.
 
 The role setup is an optional Compose profile. Normal endpoint startup has no dependency on this administrative service. It waits for semantic-render to finish substituting the configured identities before loading the final files.
 
@@ -100,7 +117,7 @@ PostgreSQL remains on loopback. Ontop listens on 127.0.0.1:8380; Nginx exposes /
 
 After editing templates or identity settings, explicitly render and recreate the endpoint:
 
-    docker compose run --rm semantic-render
+    docker compose run --rm --build --no-deps semantic-render
     docker compose up -d --force-recreate ontop
 
 Restarting the Ontop container alone does not rerun marker substitution. Do not change persistent identity settings as part of routine maintenance. JDBC settings remain manual and are never rewritten by identity.py.
@@ -113,9 +130,9 @@ The installation IRI is:
 
     https://PUBLIC_HOST/data/deployments/DEPLOYMENT_UUID
 
-Named resources append /datasets/{uuid}, /records/{uuid}, /observations/{uuid}, or /sessions/{uuid}. UUIDv8 uses SHA-256(namespace UUID bytes + canonical UTF-8 name), retains the first 16 bytes, and sets version 8 and RFC variant bits, following RFC 9562 Appendix B.2.
+Named resources use /datasets/{uuid}, /records/{uuid}, /observations/{uuid}, /sessions/{uuid}, /objects/{uuid}, /facets/{uuid}, /artifacts/{uuid}, /hashes/{uuid}, /results/{uuid}, /software/{uuid}, or /environments/{uuid}. UUIDv8 uses SHA-256(namespace UUID bytes + canonical UTF-8 name), retains the first 16 bytes, and sets version 8 and RFC variant bits, following RFC 9562 Appendix B.2.
 
-The calculation is written directly in the SELECT expressions inside mapping.ttl. No SQL helper function is installed. Its source names are:
+The calculation is written directly in the SELECT expressions inside mapping.ttl. No SQL helper function is installed. The original source names remain:
 
 | Resource | Name within the source namespace |
 |---|---|
@@ -126,13 +143,19 @@ The calculation is written directly in the SELECT expressions inside mapping.ttl
 | Session observation | observation:session-state-v1:public.sessions:id:bpchar:{id} |
 | Session context | session-v1:public.sessions:id:bpchar:{id} |
 
+The expanded mapping preserves these original identities. Additional queries expose their exact canonical inputs as *_name columns and scope additional report identities to versioned interpretation rules. See [mapping-coverage.md](mapping-coverage.md) for table coverage, resource paths, and interpretation limits.
+
 Locators use locator-v1:public.auth:id:int4:{id} and locator-v1:public.sessions:id:bpchar:{id}. Integer keys use decimal text. PostgreSQL CHAR-to-text conversion removes type padding; no additional trimming, case folding, or Unicode normalization is applied. A fixed prefix followed by one final key has unambiguous boundaries.
 
 Record and observation identities remain stable when current field values change. Changed mapping interpretations require an explicit new observation-rule version in the SQL. A replaced source or unrelated key reuse requires a new source lifecycle. Preserve identities across ordinary restarts and continuity-preserving restores. This mode retains no historical revisions and provides no cross-request snapshot guarantee.
 
-Authentication observations expose stored usernames, passwords, timestamps, and named outcomes. SQL true maps to AuthenticationAccepted, false to AuthenticationRejected, and NULL yields no outcome triple. Empty strings remain empty. The source's original missing/empty distinctions cannot be reconstructed after producer substitutions. Authentication method, network context, protocol defaults, original event IDs, and generation/derivation processes are not invented.
+Authentication observations expose stored usernames, passwords, timestamps, and named outcomes. SQL true maps to AuthenticationAccepted, false to AuthenticationRejected, and NULL yields no outcome triple. Empty strings remain empty. The source's original missing/empty distinctions cannot be reconstructed after producer substitutions. Authentication methods, original event IDs and unrecorded processes are not invented.
 
 Session state observations expose available start/end times, separate records, and a shared session context. Matching keys or credentials across sources do not establish shared sessions or actors. Distinct source records with equal contents retain distinct identities.
+
+Additional session reports expose available source-address context, stored protocol labels, client banners and safely decoded terminal dimensions. Stored protocol labels can contain historical defaults. Fingerprints and captured files/recordings remain separate descriptions, with UCO facets for their known characteristics. Country and ASN cache results use independent identities and cache-write time; PROV-O links their SQL-derived descriptions to their source records without inventing lookup activities or original providers.
+
+Input true identifies command submission under the current producers, not successful execution. False/NULL input rows remain generic event observations without command text or an interpreted outcome. Campaign data is excluded from semantic publication until the analytical vocabulary is stabilized. See the coverage guide for all remaining gaps.
 
 The PostgreSQL-specific UUID expressions may be treated as black-box logical tables by Ontop. The explicit metadata-retrieval property allows read-only probes for column types. Optimizer pushdown may be limited; production-scale performance still requires measurement. No new indexes are installed.
 
@@ -144,6 +167,8 @@ Run from honey, replacing the host:
     curl 'https://YOUR_DASHBOARD_HOST/sparql' --data-urlencode 'query@semantic/queries/authentications.rq' -H 'Accept: application/sparql-results+json'
 
 The queries directory also includes traceability, accepted sessions, and shared credentials. The cross-deployment query requires a future federator with two independent sources; this endpoint does not create that federation.
+
+infrastructure.rq lists the curated software versions and presented environment; commands.rq lists known command submissions; captured-files.rq shows reported artifacts, storage paths, URLs and valid hashes; geoip.rq joins session addresses to available country/ASN results.
 
 ## Isolated tests
 
@@ -159,7 +184,7 @@ On a fresh checkout, install the two development requirements and run dependency
 
 The fixture runs the production renderer with fixed synthetic identifiers and the actual versioned templates. It does not construct mapping rules or alter production files. Its JDBC properties are written explicitly in tests/ontop.properties. The isolated Nginx serves HTTPS on 127.0.0.1:18443 with the honey.test Host header and a self-signed certificate; only the synthetic test client disables certificate verification.
 
-Tests exercise unchanged templates, repeatable rendering, invalid/unfilled inputs, the template SQL against the RFC UUID vector and an independent Python calculation, read-only privileges, null/empty fields, traceability, current-state identity, imported outcome individuals without repeated facts, and superclass inference from the ontology.
+Tests exercise unchanged templates, repeatable rendering, invalid/unfilled inputs, the template SQL against the RFC UUID vector and an independent Python calculation, read-only privileges, null/empty fields, traceability, current-state identity, imported outcome individuals without repeated facts, and superclass inference from the ontology. The fixture uses the production schema with synthetic data for the eight published tables, excluded sensor/campaign rows and an unrelated table that the reader cannot access. Extended checks cover conservative input, typed file hashes, partial recordings/fingerprints, terminal truncation, address/GeoIP joins, curated infrastructure metadata, and exclusion of sensor/campaign SQL data, including denied reader access to both tables.
 
 Stop and remove the synthetic fixture when finished:
 

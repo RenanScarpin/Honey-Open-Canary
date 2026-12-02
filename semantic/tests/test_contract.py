@@ -1,7 +1,9 @@
 """Check template rendering, configuration consistency, and identity without an endpoint."""
 
 from pathlib import Path
+import configparser
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -12,9 +14,9 @@ from rdflib import Graph, RDF
 from rdflib.namespace import OWL
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from check_config import EVIDENCE, validate_configuration
+from check_config import CORE, EVIDENCE, INFRA, OBSERVABLE, validate_configuration
 from configure import DEPLOYMENT_ID, HOST, SEMANTIC, SOURCE_NAMESPACE, write_fixture
-from identity import render_templates, uuid_v8
+from identity import infrastructure_uuids, render_templates, uuid_v8
 
 ONTOLOGY = SEMANTIC.parents[1] / "honeypotOntology"
 
@@ -115,6 +117,55 @@ class PublicationContract(unittest.TestCase):
                 validate_configuration(
                     SEMANTIC / "mapping.ttl", output / "facts.ttl", output / "ontop.properties"
                 )
+
+    def test_infrastructure_identity_is_independent_of_sql_source_lifecycle(self):
+        with tempfile.TemporaryDirectory() as directory:
+            first, second = Path(directory) / "first", Path(directory) / "second"
+            for output, namespace in [(first, SOURCE_NAMESPACE), (second, str(uuid.NAMESPACE_DNS))]:
+                render_templates(HOST, DEPLOYMENT_ID, namespace,
+                    SEMANTIC / "mapping.ttl", SEMANTIC / "facts.ttl", output)
+            a = Graph().parse(first / "facts.ttl")
+            b = Graph().parse(second / "facts.ttl")
+            deployment = next(a.subjects(RDF.type, INFRA.HoneypotDeployment))
+            software = set(a.objects(deployment, INFRA.hasSoftware))
+            self.assertEqual(len(software), 3)
+            self.assertEqual(software, set(b.objects(deployment, INFRA.hasSoftware)))
+            self.assertEqual(set(a.objects(None, CORE.hasFacet)), set(b.objects(None, CORE.hasFacet)))
+            self.assertEqual(set(a.objects(deployment, INFRA.presentsEnvironment)), set(b.objects(deployment, INFRA.presentsEnvironment)))
+            self.assertNotEqual(set(a.subjects(RDF.type, EVIDENCE.SourceDataset)), set(b.subjects(RDF.type, EVIDENCE.SourceDataset)))
+            other = infrastructure_uuids(str(uuid.NAMESPACE_URL))
+            self.assertTrue(set(other.values()).isdisjoint(infrastructure_uuids(DEPLOYMENT_ID).values()))
+
+    def test_configuration_rejects_changed_infrastructure_identity(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory)
+            write_fixture(output)
+            facts = output / "facts.ttl"
+            component = infrastructure_uuids(DEPLOYMENT_ID)["COWRIE_SOFTWARE_UUID"]
+            facts.write_text(facts.read_text().replace(component, str(uuid.NAMESPACE_DNS)))
+            with self.assertRaisesRegex(ValueError, "infrastructure identity"):
+                validate_configuration(output / "mapping.ttl", facts, output / "ontop.properties")
+
+    def test_curated_infrastructure_matches_deployment_manifests(self):
+        source = SEMANTIC.parent
+        expected = {
+            "Cowrie": re.search(r"FROM cowrie/cowrie:([^@\s]+)", (source / "cowrie/Dockerfile").read_text())[1],
+            "Ontop": re.search(r"FROM ontop/ontop:([^@\s]+)", (SEMANTIC / "Dockerfile").read_text())[1],
+            "PostgreSQL": re.search(r"image:\s*postgres:([^@\s]+)", (source / "docker-compose.yml").read_text())[1],
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory)
+            write_fixture(output)
+            facts = Graph().parse(output / "facts.ttl")
+            actual = {}
+            for software in facts.subjects(RDF.type, OBSERVABLE.Software):
+                facet = facts.value(software, CORE.hasFacet)
+                actual[str(facts.value(software, CORE.name))] = str(facts.value(facet, OBSERVABLE.version))
+            self.assertEqual(actual, expected)
+            config = configparser.ConfigParser()
+            config.read(source / "config/cowrie.cfg")
+            environment = next(facts.subjects(RDF.type, INFRA.PresentedEnvironment))
+            self.assertEqual(str(facts.value(environment, CORE.name)), config["honeypot"]["hostname"])
 
 
 if __name__ == "__main__":

@@ -24,6 +24,14 @@ ENDPOINT = "https://127.0.0.1:18443/sparql"
 NAMESPACE = "80cead13-5025-4ead-a92c-9665ff343342"
 BASE = "https://honey.test/data/deployments/5dc6ee46-12a8-421c-b901-1ae2d69aca1f"
 PREFIXES = f"PREFIX evidence: <{EVIDENCE}>\n"
+PREFIXES += """PREFIX infra: <https://example.org/honeypot/infrastructure/>
+PREFIX inter: <https://example.org/honeypot/interaction/>
+PREFIX enrich: <https://example.org/honeypot/enrichment/>
+PREFIX core: <https://ontology.unifiedcyberontology.org/uco/core/>
+PREFIX observable: <https://ontology.unifiedcyberontology.org/uco/observable/>
+PREFIX types: <https://ontology.unifiedcyberontology.org/uco/types/>
+PREFIX prov: <http://www.w3.org/ns/prov#>
+"""
 
 
 def sql(query, reader=False, check=True):
@@ -49,6 +57,18 @@ def sparql(query, method="POST", accept="application/sparql-results+json"):
 
 def bindings(query):
     return json.loads(sparql(PREFIXES + query))["results"]["bindings"]
+
+
+def resource(kind, name):
+    return BASE + "/" + kind + "/" + uuid_v8(NAMESPACE, name)
+
+
+def observation(table, rule, key, key_type="int4"):
+    return resource("observations", f"observation:{rule}:public.{table}:id:{key_type}:{key}")
+
+
+def ask(query):
+    return json.loads(sparql(PREFIXES + query))["boolean"]
 
 
 @unittest.skipUnless(os.environ.get("HONEY_SEMANTIC_INTEGRATION") == "1", "Requires the isolated Compose fixture")
@@ -81,8 +101,9 @@ class EndpointIntegration(unittest.TestCase):
 
     def test_ontology_superclass_inference(self):
         rows = bindings("SELECT (COUNT(?o) AS ?count) WHERE { ?o a evidence:Observation }")
-        expected = int(sql("SELECT (SELECT count(*) FROM auth) + (SELECT count(*) FROM sessions)").stdout)
-        self.assertEqual(int(rows[0]["count"]["value"]), expected)
+        # 4 auth, 4 session state, 4 network, 2 catalog banners, 3 session client
+        # states, 3 fingerprints, 3 recordings, 6 file reports, and 5 inputs.
+        self.assertEqual(int(rows[0]["count"]["value"]), 34)
 
     def test_get_ask_and_authentication_count(self):
         self.assertTrue(json.loads(sparql("ASK {}", method="GET"))["boolean"])
@@ -129,6 +150,193 @@ class EndpointIntegration(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("permission denied", result.stderr.lower())
         self.assertEqual(sql("SELECT username FROM public.auth WHERE id = 1").stdout.strip(), "root")
+
+    def test_all_extended_sql_uuids_match_python_with_reader_privileges(self):
+        mapping = Graph().parse(SEMANTIC / "generated/test/mapping.ttl")
+        count = 0
+        for logical, value in mapping.subject_objects(RR.sqlQuery):
+            if not str(logical).startswith(str(MAPPING) + "extension"):
+                continue
+            rows = json.loads(sql(f"SELECT json_agg(result) FROM ({value}) result", reader=True).stdout)
+            for row in rows or []:
+                for key, name in row.items():
+                    if key.endswith("_name") and key[:-5] + "_uuid" in row:
+                        expected = uuid_v8(NAMESPACE, name) if name is not None else None
+                        self.assertEqual(row[key[:-5] + "_uuid"], expected)
+            count += 1
+        self.assertEqual(count, 8)
+
+    def test_source_records_cover_published_tables_without_broad_database_grants(self):
+        rows = bindings("SELECT ?locator WHERE { ?record a evidence:SourceRecord ; evidence:recordLocator ?locator ; evidence:inSourceDataset ?dataset }")
+        tables = {row["locator"]["value"].split(":")[1] for row in rows}
+        self.assertEqual(tables, {"public." + name for name in [
+            "auth", "sessions", "clients", "input", "ttylog",
+            "downloads", "keyfingerprints", "ip_geo_cache",
+        ]})
+        result = sql("SELECT * FROM public.private_fixture", reader=True, check=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("permission denied", result.stderr.lower())
+        result = sql("SET transaction_read_only = off; UPDATE public.downloads SET outfile = 'must-not-write' WHERE id = 1", reader=True, check=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("permission denied", result.stderr.lower())
+
+    def test_conservative_input_classification_never_invents_outcomes(self):
+        first = observation("input", "input-conservative-v1", 1)
+        empty = observation("input", "input-conservative-v1", 5)
+        self.assertTrue(ask(f'ASK {{ <{first}> a evidence:CommandSubmissionObservation ; evidence:commandText "whoami" }}'))
+        self.assertTrue(ask(f'ASK {{ <{empty}> evidence:commandText "" }}'))
+        for key in [2, 3, 4]:
+            iri = observation("input", "input-conservative-v1", key)
+            self.assertTrue(ask(f"ASK {{ <{iri}> a evidence:EventObservation }}"))
+            self.assertFalse(ask(f"ASK {{ <{iri}> a evidence:CommandObservation }}"))
+            self.assertFalse(ask(f"ASK {{ <{iri}> evidence:commandText ?text }}"))
+        self.assertFalse(ask('ASK { ?s ?p "ambiguous imported submission" }'))
+        for key in range(1, 6):
+            iri = observation("input", "input-conservative-v1", key)
+            self.assertFalse(ask(f"ASK {{ <{iri}> evidence:reportedOutcome ?outcome }}"))
+        null_session = observation("input", "input-conservative-v1", 4)
+        self.assertFalse(ask(f"ASK {{ <{null_session}> evidence:inSession ?session }}"))
+
+    def test_client_catalog_time_and_current_session_attributes_are_distinct(self):
+        catalog = observation("clients", "client-banner-v1", 1)
+        session = observation("sessions", "session-client-state-v1", "00000000000000000000000000000001", "bpchar")
+        rows = bindings(f"""SELECT ?columns ?rows ?time WHERE {{
+            <{session}> evidence:clientBanner "SSH-2.0-fixture" ;
+                evidence:terminalColumns ?columns ; evidence:terminalRows ?rows .
+            <{catalog}> evidence:supportedByRecord ?record .
+            ?record core:objectCreatedTime ?time
+        }}""")
+        self.assertEqual(len(rows), 1)
+        self.assertEqual((rows[0]["columns"]["value"], rows[0]["rows"]["value"]), ("80", "24"))
+        self.assertTrue(rows[0]["time"]["value"].startswith("2000-01-01"))
+        self.assertFalse(ask(f"ASK {{ <{catalog}> evidence:observedAtTime ?time }}"))
+        self.assertFalse(ask(f"ASK {{ <{session}> evidence:observedAtTime ?time }}"))
+        truncated = observation("sessions", "session-client-state-v1", "00000000000000000000000000000002", "bpchar")
+        self.assertTrue(ask(f'ASK {{ <{truncated}> evidence:clientBanner "SSH-2.0-second" }}'))
+        self.assertFalse(ask(f"ASK {{ <{truncated}> evidence:terminalColumns ?columns }}"))
+
+    def test_network_context_joins_geoip_through_the_address(self):
+        rows = bindings('''SELECT ?session ?ip WHERE {
+            ?observation evidence:inSession ?session ; evidence:networkConnection ?connection .
+            ?session inter:sessionConnection ?connection .
+            ?connection core:hasFacet/observable:src ?address .
+            ?address a observable:IPv4Address ; core:hasFacet/observable:addressValue ?ip .
+            ?country a enrich:CountryEnrichmentResult ; enrich:enrichesObject ?address ; enrich:countryCode "BR"
+        }''')
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["ip"]["value"], "203.0.113.10")
+        addresses = bindings('SELECT DISTINCT ?address WHERE { ?address a observable:IPAddress }')
+        self.assertEqual(len(addresses), 2)
+        self.assertTrue(ask('ASK { ?address a observable:IPv6Address ; core:hasFacet/observable:addressValue "2001:db8::1" }'))
+        for invalid in ["not-an-ip", "192.0.2.1/24"]:
+            self.assertFalse(ask(f'ASK {{ ?address a observable:IPAddress ; core:hasFacet/observable:addressValue "{invalid}" }}'))
+        self.assertFalse(ask("ASK { ?facet observable:sourcePort ?port }"))
+        self.assertFalse(ask('ASK { ?sensor a observable:IPAddress ; core:hasFacet/observable:addressValue "fixture-sensor" }'))
+
+    def test_fingerprints_and_recordings_preserve_partial_information(self):
+        key = observation("keyfingerprints", "client-key-fingerprint-v1", 1)
+        self.assertTrue(ask(f'''ASK {{ <{key}> evidence:presentedUsername "root" ; evidence:hasFingerprint ?fingerprint .
+            ?fingerprint inter:fingerprintKind "ssh-public-key" ; inter:fingerprintValue "SHA256:reported-fixture" }}'''))
+        self.assertFalse(ask(f"ASK {{ <{key}> evidence:authenticationOutcome ?outcome }}"))
+        self.assertFalse(ask("ASK { ?fingerprint inter:fingerprintHashAlgorithm ?algorithm }"))
+        empty = observation("keyfingerprints", "client-key-fingerprint-v1", 2)
+        self.assertFalse(ask(f"ASK {{ <{empty}> evidence:hasFingerprint ?fingerprint }}"))
+        recording = observation("ttylog", "terminal-recording-v1", 1)
+        self.assertTrue(ask(f'''ASK {{ <{recording}> evidence:hasSupportingArtifact ?artifact .
+            ?artifact a evidence:TerminalRecording, evidence:CapturedFile ;
+                core:hasFacet/observable:filePath "var/lib/cowrie/tty/synthetic-recording" }}'''))
+        missing = observation("ttylog", "terminal-recording-v1", 2)
+        self.assertFalse(ask(f"ASK {{ <{missing}> evidence:hasSupportingArtifact ?artifact }}"))
+
+    def test_file_reports_keep_urls_artifacts_and_hashes_separate(self):
+        rows = bindings('''SELECT ?artifact ?url ?hash ?digest WHERE {
+            ?observation a evidence:FileCaptureObservation, evidence:FileTransferObservation ;
+                evidence:hasSupportingArtifact ?artifact ; evidence:requestedURL ?url .
+            ?artifact a evidence:CapturedFile ; core:hasFacet/observable:hash ?hash .
+            ?hash types:hashMethod "SHA256" ; types:hashValue ?digest .
+            ?url a observable:URL ; core:hasFacet/observable:fullValue "https://example.test/file"
+        }''')
+        self.assertEqual(len(rows), 1)
+        self.assertNotEqual(rows[0]["artifact"]["value"], rows[0]["url"]["value"])
+        self.assertEqual(rows[0]["digest"]["datatype"], "http://www.w3.org/2001/XMLSchema#hexBinary")
+        self.assertEqual(rows[0]["digest"]["value"].lower(), "a" * 64)
+        hashes = bindings('SELECT ?hash WHERE { ?hash a types:Hash ; types:hashValue ?value }')
+        self.assertEqual(len(hashes), 2)
+        url_only = observation("downloads", "file-report-v1", 2)
+        self.assertTrue(ask(f"ASK {{ <{url_only}> a evidence:FileTransferObservation }}"))
+        self.assertFalse(ask(f"ASK {{ <{url_only}> a evidence:FileCaptureObservation }}"))
+        self.assertFalse(ask(f"ASK {{ <{url_only}> evidence:hasSupportingArtifact ?artifact }}"))
+        self.assertFalse(ask(f"ASK {{ <{url_only}> evidence:reportedOutcome ?outcome }}"))
+        redirection = observation("downloads", "file-report-v1", 3)
+        self.assertTrue(ask(f'ASK {{ <{redirection}> evidence:captureMethod "redirection" ; evidence:targetPath "/tmp/payload" }}'))
+        self.assertFalse(ask(f"ASK {{ <{redirection}> evidence:hasSupportingArtifact/core:hasFacet/observable:hash ?hash }}"))
+        self.assertFalse(ask('ASK { ?s ?p "not-a-hash" }'))
+
+    def test_derived_results_use_cache_time_and_record_derivation(self):
+        rows = bindings('''SELECT ?country ?asn ?record ?time WHERE {
+            ?country a enrich:CountryEnrichmentResult ; enrich:countryCode "BR" ;
+                enrich:cacheRecordedAtTime ?time ; prov:wasDerivedFrom ?record .
+            ?asn a enrich:ASNEnrichmentResult ; prov:wasDerivedFrom ?record ;
+                enrich:autonomousSystem/core:hasFacet/observable:number 123 .
+            ?record evidence:recordLocator "locator-v1:public.ip_geo_cache:ip:varchar:203.0.113.10"
+        }''')
+        self.assertEqual(len(rows), 1)
+        self.assertNotEqual(rows[0]["country"]["value"], rows[0]["asn"]["value"])
+        self.assertFalse(ask("ASK { ?result a enrich:EnrichmentResult, evidence:Observation }"))
+        self.assertFalse(ask("ASK { ?result enrich:lookedUpAtTime ?time }"))
+        self.assertFalse(ask("ASK { ?result enrich:lookupSource ?source }"))
+        org = bindings('''SELECT ?result WHERE { ?result a enrich:ASNEnrichmentResult ; enrich:asnOrganizationName "Only organization" .
+            FILTER NOT EXISTS { ?result enrich:autonomousSystem ?asn } }''')
+        self.assertEqual(len(org), 1)
+        self.assertFalse(ask('ASK { ?s ?p "novel" }'))
+
+    def test_campaign_data_is_not_published_or_readable(self):
+        self.assertEqual(sql("SELECT count(*) FROM public.campaign_events").stdout.strip(), "1")
+        self.assertFalse(ask("ASK { ?result a enrich:AnalyticalResult }"))
+        self.assertFalse(ask('ASK { ?record evidence:recordLocator "locator-v1:public.campaign_events:id:int4:1" }'))
+        result = sql("SELECT * FROM public.campaign_events", reader=True, check=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("permission denied", result.stderr.lower())
+
+    def test_deployment_software_and_persona_replace_the_sensor_catalog(self):
+        rows = bindings('''SELECT ?name ?version WHERE {
+            ?deployment a infra:HoneypotDeployment ; infra:hasSoftware ?software .
+            ?software a observable:Software ; core:name ?name ;
+                core:hasFacet/observable:version ?version
+        }''')
+        self.assertEqual({(r["name"]["value"], r["version"]["value"]) for r in rows}, {
+            ("Cowrie", "3.1.2"), ("PostgreSQL", "17"), ("Ontop", "5.5.0"),
+        })
+        self.assertTrue(ask('''ASK {
+            ?deployment infra:presentsEnvironment ?environment .
+            ?environment a infra:PresentedEnvironment ; core:name "db-prod-02"
+        }'''))
+        self.assertFalse(ask('ASK { ?software a observable:Software ; core:name "OpenSSH" }'))
+        self.assertFalse(ask('ASK { ?record evidence:recordLocator "locator-v1:public.sensors:id:int4:100" }'))
+        retired = resource("records", "record-v1:public.sensors:id:int4:100")
+        self.assertFalse(ask(f"ASK {{ ?observation evidence:supportedByRecord <{retired}> }}"))
+        self.assertEqual(sql("SELECT count(*) FROM public.sensors").stdout.strip(), "2")
+        result = sql("SELECT * FROM public.sensors", reader=True, check=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("permission denied", result.stderr.lower())
+
+    def test_session_updates_keep_report_and_connection_identity(self):
+        key = "00000000000000000000000000000001"
+        report = observation("sessions", "session-network-v1", key, "bpchar")
+        connection = resource("objects", "connection-v1:public.sessions:id:bpchar:" + key)
+        try:
+            sql(f"UPDATE public.sessions SET ip = '198.51.100.20' WHERE id = '{key}'")
+            self.assertTrue(ask(f'''ASK {{ <{report}> evidence:networkConnection <{connection}> .
+                <{connection}> core:hasFacet/observable:src/core:hasFacet/observable:addressValue "198.51.100.20" }}'''))
+        finally:
+            sql(f"UPDATE public.sessions SET ip = '203.0.113.10' WHERE id = '{key}'")
+
+    def test_extended_example_queries(self):
+        for name, expected in [("commands.rq", 2), ("captured-files.rq", 5), ("geoip.rq", 2), ("infrastructure.rq", 3)]:
+            with self.subTest(query=name):
+                query = (SEMANTIC / "queries" / name).read_text()
+                rows = json.loads(sparql(query))["results"]["bindings"]
+                self.assertEqual(len(rows), expected)
 
 
 

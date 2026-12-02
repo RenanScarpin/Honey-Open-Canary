@@ -1,0 +1,14 @@
+PREFIX evidence: <https://example.org/honeypot/evidence/>
+
+# These are known submissions, without an inferred execution outcome.
+SELECT ?observation ?session ?time ?command ?realm ?record
+WHERE {
+    ?observation a evidence:CommandSubmissionObservation ;
+        evidence:commandText ?command ;
+        evidence:supportedByRecord ?record .
+    OPTIONAL { ?observation evidence:inSession ?session }
+    OPTIONAL { ?observation evidence:observedAtTime ?time }
+    OPTIONAL { ?observation evidence:reportedRealm ?realm }
+}
+ORDER BY DESC(?time) ?observation
+LIMIT 100

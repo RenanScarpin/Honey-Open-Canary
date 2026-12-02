@@ -6,15 +6,17 @@ import re
 from urllib.parse import urlsplit
 import uuid
 
-from rdflib import Graph, Namespace, RDF
+from rdflib import Graph, Namespace, RDF, URIRef
 
-from identity import uuid_v8
+from identity import infrastructure_uuids, uuid_v8
 
 
 EVIDENCE = Namespace("https://example.org/honeypot/evidence/")
 INFRA = Namespace("https://example.org/honeypot/infrastructure/")
 INTER = Namespace("https://example.org/honeypot/interaction/")
 RR = Namespace("http://www.w3.org/ns/r2rml#")
+CORE = Namespace("https://ontology.unifiedcyberontology.org/uco/core/")
+OBSERVABLE = Namespace("https://ontology.unifiedcyberontology.org/uco/observable/")
 
 
 def single(values, description):
@@ -54,6 +56,22 @@ def validate_configuration(mapping_path, facts_path, properties_path, target_hos
         raise ValueError("Dataset IRI does not match the source namespace")
     if set(facts.objects(dataset, EVIDENCE.sourceDeployment)) != {deployment}:
         raise ValueError("Dataset origin does not match the deployment")
+
+    identities = infrastructure_uuids(deployment_id)
+    for component in ["COWRIE", "POSTGRESQL", "ONTOP"]:
+        software = URIRef(f"{deployment}/software/{identities[component + '_SOFTWARE_UUID']}")
+        facet = URIRef(f"{deployment}/facets/{identities[component + '_SOFTWARE_FACET_UUID']}")
+        expected = [
+            (deployment, INFRA.hasSoftware, software),
+            (software, RDF.type, OBSERVABLE.Software),
+            (software, CORE.hasFacet, facet),
+            (facet, RDF.type, OBSERVABLE.SoftwareFacet),
+        ]
+        if any(triple not in facts for triple in expected):
+            raise ValueError(f"Missing or inconsistent infrastructure identity: {component}")
+    environment = URIRef(f"{deployment}/environments/{identities['PRESENTED_ENVIRONMENT_UUID']}")
+    if (deployment, INFRA.presentsEnvironment, environment) not in facts or (environment, RDF.type, INFRA.PresentedEnvironment) not in facts:
+        raise ValueError("Missing or inconsistent presented-environment identity")
 
     for template in mapping.objects(None, RR.template):
         if not str(template).startswith(str(deployment) + "/"):

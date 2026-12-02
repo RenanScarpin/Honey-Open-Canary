@@ -2,11 +2,17 @@
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
 @prefix evidence: <https://example.org/honeypot/evidence/> .
 @prefix inter: <https://example.org/honeypot/interaction/> .
+@prefix core: <https://ontology.unifiedcyberontology.org/uco/core/> .
+@prefix observable: <https://ontology.unifiedcyberontology.org/uco/observable/> .
+@prefix types: <https://ontology.unifiedcyberontology.org/uco/types/> .
+@prefix enrich: <https://example.org/honeypot/enrichment/> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
 @prefix map: <urn:honey:mapping:> .
 @prefix deployment: <https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__> .
 @prefix dataset: <https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/datasets/__DATASET_UUID__> .
 
-# identity.py fills only the five identity/publication markers before Ontop starts.
+# identity.py substitutes identity/publication markers before Ontop starts.
 # __SOURCE_NAMESPACE_UUID__ includes hyphens; __SOURCE_NAMESPACE_HEX__ is its 32 hex digits.
 # Keep the canonical name encodings stable. Semantic changes require a new observation rule.
 # UUIDv8 uses the first 128 SHA-256 bits, with the RFC version and variant bits set.
@@ -106,6 +112,498 @@ map:sessionContext
         rr:predicate inter:sessionAtDeployment ; rr:object deployment:
     ] .
 
+# Additional source records, reports, objects, and current enrichment results.
+
+map:clientRecord
+    a rr:TriplesMap ;
+    rr:logicalTable map:extensionClientsSQL ;
+    rr:subjectMap [
+        rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/records/{record_uuid}" ;
+        rr:class evidence:SourceRecord
+    ] ;
+    rr:predicateObjectMap [
+        rr:predicate evidence:inSourceDataset ; rr:object dataset:
+    ], [
+        rr:predicate evidence:recordLocator ; rr:objectMap [ rr:column "locator" ; rr:datatype xsd:string ]
+    ], [
+        rr:predicate evidence:localIdentifier ; rr:objectMap [ rr:column "local_id" ; rr:datatype xsd:string ]
+    ], [
+        rr:predicate core:objectCreatedTime ; rr:objectMap [ rr:column "row_created_at" ; rr:datatype xsd:dateTime ]
+    ] .
+
+map:clientCatalogObservation
+    a rr:TriplesMap ;
+    rr:logicalTable map:extensionClientsSQL ;
+    rr:subjectMap [
+        rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/observations/{observation_uuid}" ;
+        rr:class evidence:ClientAttributeObservation
+    ] ;
+    rr:predicateObjectMap [
+        rr:predicate evidence:observedAtDeployment ; rr:object deployment:
+    ], [
+        rr:predicate evidence:supportedByRecord ; rr:objectMap [ rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/records/{record_uuid}" ]
+    ], [
+        rr:predicate evidence:clientBanner ; rr:objectMap [ rr:column "client_banner" ; rr:datatype xsd:string ]
+    ] .
+
+map:sessionNetworkObservation
+    a rr:TriplesMap ;
+    rr:logicalTable map:extensionSessionNetworkSQL ;
+    rr:subjectMap [
+        rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/observations/{observation_uuid}" ;
+        rr:class evidence:SessionObservation
+    ] ;
+    rr:predicateObjectMap [
+        rr:predicate evidence:observedAtDeployment ; rr:object deployment:
+    ], [
+        rr:predicate evidence:supportedByRecord ; rr:objectMap [ rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/records/{record_uuid}" ]
+    ], [
+        rr:predicate evidence:inSession ; rr:objectMap [ rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/sessions/{session_uuid}" ]
+    ], [
+        rr:predicate evidence:describes ; rr:objectMap [ rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/sessions/{session_uuid}" ]
+    ], [
+        rr:predicate evidence:protocolName ; rr:objectMap [ rr:column "protocol_name" ; rr:datatype xsd:string ]
+    ], [
+        rr:predicate evidence:networkConnection ; rr:objectMap [ rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/objects/{connection_uuid}" ]
+    ] .
+
+map:sessionNetworkContext
+    a rr:TriplesMap ;
+    rr:logicalTable map:extensionSessionNetworkSQL ;
+    rr:subjectMap [
+        rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/sessions/{session_uuid}"
+    ] ;
+    rr:predicateObjectMap [
+        rr:predicate inter:sessionConnection ; rr:objectMap [ rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/objects/{connection_uuid}" ]
+    ] .
+
+map:networkConnection
+    a rr:TriplesMap ;
+    rr:logicalTable map:extensionSessionNetworkSQL ;
+    rr:subjectMap [
+        rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/objects/{connection_uuid}" ;
+        rr:class observable:NetworkConnection
+    ] ;
+    rr:predicateObjectMap [
+        rr:predicate core:hasFacet ; rr:objectMap [ rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/facets/{connection_facet_uuid}" ]
+    ] .
+
+map:networkConnectionFacet
+    a rr:TriplesMap ;
+    rr:logicalTable map:extensionSessionNetworkSQL ;
+    rr:subjectMap [
+        rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/facets/{connection_facet_uuid}" ;
+        rr:class observable:NetworkConnectionFacet
+    ] ;
+    rr:predicateObjectMap [
+        rr:predicate observable:src ; rr:objectMap [ rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/objects/{address_uuid}" ]
+    ] .
+
+map:ipAddressFromSessions
+    a rr:TriplesMap ;
+    rr:logicalTable map:extensionSessionNetworkSQL ;
+    rr:subjectMap [
+        rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/objects/{address_uuid}"
+    ] ;
+    rr:predicateObjectMap [
+        rr:predicate rdf:type ; rr:objectMap [ rr:column "address_class" ; rr:termType rr:IRI ]
+    ], [
+        rr:predicate core:hasFacet ; rr:objectMap [ rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/facets/{address_facet_uuid}" ]
+    ] .
+
+map:ipAddressFacetFromSessions
+    a rr:TriplesMap ;
+    rr:logicalTable map:extensionSessionNetworkSQL ;
+    rr:subjectMap [
+        rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/facets/{address_facet_uuid}"
+    ] ;
+    rr:predicateObjectMap [
+        rr:predicate rdf:type ; rr:objectMap [ rr:column "address_facet_class" ; rr:termType rr:IRI ]
+    ], [
+        rr:predicate observable:addressValue ; rr:objectMap [ rr:column "address_value" ; rr:datatype xsd:string ]
+    ] .
+
+map:sessionClientObservation
+    a rr:TriplesMap ;
+    rr:logicalTable map:extensionSessionClientSQL ;
+    rr:subjectMap [
+        rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/observations/{observation_uuid}" ;
+        rr:class evidence:ClientAttributeObservation
+    ] ;
+    rr:predicateObjectMap [
+        rr:predicate evidence:observedAtDeployment ; rr:object deployment:
+    ], [
+        rr:predicate evidence:supportedByRecord ; rr:objectMap [ rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/records/{record_uuid}" ]
+    ], [
+        rr:predicate evidence:inSession ; rr:objectMap [ rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/sessions/{session_uuid}" ]
+    ], [
+        rr:predicate evidence:supportedByRecord ; rr:objectMap [ rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/records/{client_record_uuid}" ]
+    ], [
+        rr:predicate evidence:clientBanner ; rr:objectMap [ rr:column "client_banner" ; rr:datatype xsd:string ]
+    ], [
+        rr:predicate evidence:terminalColumns ; rr:objectMap [ rr:column "terminal_columns" ; rr:datatype xsd:nonNegativeInteger ]
+    ], [
+        rr:predicate evidence:terminalRows ; rr:objectMap [ rr:column "terminal_rows" ; rr:datatype xsd:nonNegativeInteger ]
+    ] .
+
+map:keyFingerprintRecord
+    a rr:TriplesMap ;
+    rr:logicalTable map:extensionKeyFingerprintsSQL ;
+    rr:subjectMap [
+        rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/records/{record_uuid}" ;
+        rr:class evidence:SourceRecord
+    ] ;
+    rr:predicateObjectMap [
+        rr:predicate evidence:inSourceDataset ; rr:object dataset:
+    ], [
+        rr:predicate evidence:recordLocator ; rr:objectMap [ rr:column "locator" ; rr:datatype xsd:string ]
+    ], [
+        rr:predicate evidence:localIdentifier ; rr:objectMap [ rr:column "local_id" ; rr:datatype xsd:string ]
+    ] .
+
+map:keyFingerprintObservation
+    a rr:TriplesMap ;
+    rr:logicalTable map:extensionKeyFingerprintsSQL ;
+    rr:subjectMap [
+        rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/observations/{observation_uuid}" ;
+        rr:class evidence:ClientAttributeObservation
+    ] ;
+    rr:predicateObjectMap [
+        rr:predicate evidence:observedAtDeployment ; rr:object deployment:
+    ], [
+        rr:predicate evidence:supportedByRecord ; rr:objectMap [ rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/records/{record_uuid}" ]
+    ], [
+        rr:predicate evidence:inSession ; rr:objectMap [ rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/sessions/{session_uuid}" ]
+    ], [
+        rr:predicate evidence:presentedUsername ; rr:objectMap [ rr:column "presented_username" ; rr:datatype xsd:string ]
+    ], [
+        rr:predicate evidence:hasFingerprint ; rr:objectMap [ rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/objects/{fingerprint_uuid}" ]
+    ] .
+
+map:protocolFingerprint
+    a rr:TriplesMap ;
+    rr:logicalTable map:extensionKeyFingerprintsSQL ;
+    rr:subjectMap [
+        rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/objects/{fingerprint_uuid}" ;
+        rr:class inter:ProtocolFingerprint
+    ] ;
+    rr:predicateObjectMap [
+        rr:predicate inter:fingerprintKind ; rr:objectMap [ rr:column "fingerprint_kind" ; rr:datatype xsd:string ]
+    ], [
+        rr:predicate inter:fingerprintValue ; rr:objectMap [ rr:column "fingerprint_value" ; rr:datatype xsd:string ]
+    ] .
+
+map:terminalRecordingRecord
+    a rr:TriplesMap ;
+    rr:logicalTable map:extensionTerminalRecordingsSQL ;
+    rr:subjectMap [
+        rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/records/{record_uuid}" ;
+        rr:class evidence:SourceRecord
+    ] ;
+    rr:predicateObjectMap [
+        rr:predicate evidence:inSourceDataset ; rr:object dataset:
+    ], [
+        rr:predicate evidence:recordLocator ; rr:objectMap [ rr:column "locator" ; rr:datatype xsd:string ]
+    ], [
+        rr:predicate evidence:localIdentifier ; rr:objectMap [ rr:column "local_id" ; rr:datatype xsd:string ]
+    ] .
+
+map:terminalRecordingObservation
+    a rr:TriplesMap ;
+    rr:logicalTable map:extensionTerminalRecordingsSQL ;
+    rr:subjectMap [
+        rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/observations/{observation_uuid}" ;
+        rr:class evidence:TerminalRecordingObservation
+    ] ;
+    rr:predicateObjectMap [
+        rr:predicate evidence:observedAtDeployment ; rr:object deployment:
+    ], [
+        rr:predicate evidence:supportedByRecord ; rr:objectMap [ rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/records/{record_uuid}" ]
+    ], [
+        rr:predicate evidence:inSession ; rr:objectMap [ rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/sessions/{session_uuid}" ]
+    ], [
+        rr:predicate evidence:describesObject ; rr:objectMap [ rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/artifacts/{artifact_uuid}" ]
+    ], [
+        rr:predicate evidence:hasSupportingArtifact ; rr:objectMap [ rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/artifacts/{artifact_uuid}" ]
+    ] .
+
+map:terminalRecordingArtifact
+    a rr:TriplesMap ;
+    rr:logicalTable map:extensionTerminalRecordingsSQL ;
+    rr:subjectMap [
+        rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/artifacts/{artifact_uuid}" ;
+        rr:class evidence:TerminalRecording, evidence:CapturedFile
+    ] ;
+    rr:predicateObjectMap [
+        rr:predicate core:hasFacet ; rr:objectMap [ rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/facets/{file_facet_uuid}" ]
+    ] .
+
+map:terminalRecordingFileFacet
+    a rr:TriplesMap ;
+    rr:logicalTable map:extensionTerminalRecordingsSQL ;
+    rr:subjectMap [
+        rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/facets/{file_facet_uuid}" ;
+        rr:class observable:FileFacet
+    ] ;
+    rr:predicateObjectMap [
+        rr:predicate observable:filePath ; rr:objectMap [ rr:column "file_path" ; rr:datatype xsd:string ]
+    ] .
+
+map:downloadRecord
+    a rr:TriplesMap ;
+    rr:logicalTable map:extensionDownloadsSQL ;
+    rr:subjectMap [
+        rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/records/{record_uuid}" ;
+        rr:class evidence:SourceRecord
+    ] ;
+    rr:predicateObjectMap [
+        rr:predicate evidence:inSourceDataset ; rr:object dataset:
+    ], [
+        rr:predicate evidence:recordLocator ; rr:objectMap [ rr:column "locator" ; rr:datatype xsd:string ]
+    ], [
+        rr:predicate evidence:localIdentifier ; rr:objectMap [ rr:column "local_id" ; rr:datatype xsd:string ]
+    ] .
+
+map:downloadObservation
+    a rr:TriplesMap ;
+    rr:logicalTable map:extensionDownloadsSQL ;
+    rr:subjectMap [
+        rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/observations/{observation_uuid}" ;
+        rr:class evidence:EventObservation
+    ] ;
+    rr:predicateObjectMap [
+        rr:predicate evidence:observedAtDeployment ; rr:object deployment:
+    ], [
+        rr:predicate evidence:supportedByRecord ; rr:objectMap [ rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/records/{record_uuid}" ]
+    ], [
+        rr:predicate evidence:inSession ; rr:objectMap [ rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/sessions/{session_uuid}" ]
+    ], [
+        rr:predicate evidence:observedAtTime ; rr:objectMap [ rr:column "observed_at" ; rr:datatype xsd:dateTime ]
+    ], [
+        rr:predicate rdf:type ; rr:objectMap [ rr:column "capture_class" ; rr:termType rr:IRI ]
+    ], [
+        rr:predicate rdf:type ; rr:objectMap [ rr:column "transfer_class" ; rr:termType rr:IRI ]
+    ], [
+        rr:predicate evidence:reportedCaptureSource ; rr:objectMap [ rr:column "reported_capture_source" ; rr:datatype xsd:string ]
+    ], [
+        rr:predicate evidence:captureMethod ; rr:objectMap [ rr:column "capture_method" ; rr:datatype xsd:string ]
+    ], [
+        rr:predicate evidence:targetPath ; rr:objectMap [ rr:column "target_path" ; rr:datatype xsd:string ]
+    ], [
+        rr:predicate evidence:describesObject ; rr:objectMap [ rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/artifacts/{artifact_uuid}" ]
+    ], [
+        rr:predicate evidence:hasSupportingArtifact ; rr:objectMap [ rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/artifacts/{artifact_uuid}" ]
+    ], [
+        rr:predicate evidence:requestedURL ; rr:objectMap [ rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/objects/{url_uuid}" ]
+    ] .
+
+map:capturedFile
+    a rr:TriplesMap ;
+    rr:logicalTable map:extensionDownloadsSQL ;
+    rr:subjectMap [
+        rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/artifacts/{artifact_uuid}" ;
+        rr:class evidence:CapturedFile
+    ] ;
+    rr:predicateObjectMap [
+        rr:predicate core:hasFacet ; rr:objectMap [ rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/facets/{file_facet_uuid}" ]
+    ], [
+        rr:predicate core:hasFacet ; rr:objectMap [ rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/facets/{content_facet_uuid}" ]
+    ] .
+
+map:capturedFileFacet
+    a rr:TriplesMap ;
+    rr:logicalTable map:extensionDownloadsSQL ;
+    rr:subjectMap [
+        rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/facets/{file_facet_uuid}" ;
+        rr:class observable:FileFacet
+    ] ;
+    rr:predicateObjectMap [
+        rr:predicate observable:filePath ; rr:objectMap [ rr:column "file_path" ; rr:datatype xsd:string ]
+    ] .
+
+map:capturedContentFacet
+    a rr:TriplesMap ;
+    rr:logicalTable map:extensionDownloadsSQL ;
+    rr:subjectMap [
+        rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/facets/{content_facet_uuid}" ;
+        rr:class observable:ContentDataFacet
+    ] ;
+    rr:predicateObjectMap [
+        rr:predicate observable:hash ; rr:objectMap [ rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/hashes/{hash_uuid}" ]
+    ] .
+
+map:capturedContentHash
+    a rr:TriplesMap ;
+    rr:logicalTable map:extensionDownloadsSQL ;
+    rr:subjectMap [
+        rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/hashes/{hash_uuid}" ;
+        rr:class types:Hash
+    ] ;
+    rr:predicateObjectMap [
+        rr:predicate types:hashMethod ; rr:objectMap [ rr:column "hash_method" ; rr:datatype xsd:string ]
+    ], [
+        rr:predicate types:hashValue ; rr:objectMap [ rr:column "hash_value" ; rr:datatype xsd:hexBinary ]
+    ] .
+
+map:requestedURL
+    a rr:TriplesMap ;
+    rr:logicalTable map:extensionDownloadsSQL ;
+    rr:subjectMap [
+        rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/objects/{url_uuid}" ;
+        rr:class observable:URL
+    ] ;
+    rr:predicateObjectMap [
+        rr:predicate core:hasFacet ; rr:objectMap [ rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/facets/{url_facet_uuid}" ]
+    ] .
+
+map:requestedURLFacet
+    a rr:TriplesMap ;
+    rr:logicalTable map:extensionDownloadsSQL ;
+    rr:subjectMap [
+        rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/facets/{url_facet_uuid}" ;
+        rr:class observable:URLFacet
+    ] ;
+    rr:predicateObjectMap [
+        rr:predicate observable:fullValue ; rr:objectMap [ rr:column "url_value" ; rr:datatype xsd:string ]
+    ] .
+
+map:geoCacheRecord
+    a rr:TriplesMap ;
+    rr:logicalTable map:extensionGeoCacheSQL ;
+    rr:subjectMap [
+        rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/records/{record_uuid}" ;
+        rr:class evidence:SourceRecord
+    ] ;
+    rr:predicateObjectMap [
+        rr:predicate evidence:inSourceDataset ; rr:object dataset:
+    ], [
+        rr:predicate evidence:recordLocator ; rr:objectMap [ rr:column "locator" ; rr:datatype xsd:string ]
+    ], [
+        rr:predicate evidence:localIdentifier ; rr:objectMap [ rr:column "local_id" ; rr:datatype xsd:string ]
+    ] .
+
+map:countryEnrichment
+    a rr:TriplesMap ;
+    rr:logicalTable map:extensionGeoCacheSQL ;
+    rr:subjectMap [
+        rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/results/{country_result_uuid}" ;
+        rr:class enrich:CountryEnrichmentResult
+    ] ;
+    rr:predicateObjectMap [
+        rr:predicate enrich:enrichesObject ; rr:objectMap [ rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/objects/{address_uuid}" ]
+    ], [
+        rr:predicate enrich:cacheRecordedAtTime ; rr:objectMap [ rr:column "cache_recorded_at" ; rr:datatype xsd:dateTime ]
+    ], [
+        rr:predicate prov:wasDerivedFrom ; rr:objectMap [ rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/records/{record_uuid}" ]
+    ], [
+        rr:predicate enrich:countryCode ; rr:objectMap [ rr:column "country_code" ; rr:datatype xsd:string ]
+    ], [
+        rr:predicate enrich:countryName ; rr:objectMap [ rr:column "country_name" ; rr:datatype xsd:string ]
+    ] .
+
+map:asnEnrichment
+    a rr:TriplesMap ;
+    rr:logicalTable map:extensionGeoCacheSQL ;
+    rr:subjectMap [
+        rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/results/{asn_result_uuid}" ;
+        rr:class enrich:ASNEnrichmentResult
+    ] ;
+    rr:predicateObjectMap [
+        rr:predicate enrich:enrichesObject ; rr:objectMap [ rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/objects/{address_uuid}" ]
+    ], [
+        rr:predicate enrich:cacheRecordedAtTime ; rr:objectMap [ rr:column "cache_recorded_at" ; rr:datatype xsd:dateTime ]
+    ], [
+        rr:predicate prov:wasDerivedFrom ; rr:objectMap [ rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/records/{record_uuid}" ]
+    ], [
+        rr:predicate enrich:asnOrganizationName ; rr:objectMap [ rr:column "asn_organization_name" ; rr:datatype xsd:string ]
+    ], [
+        rr:predicate enrich:autonomousSystem ; rr:objectMap [ rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/objects/{autonomous_system_uuid}" ]
+    ] .
+
+map:ipAddressFromGeoCache
+    a rr:TriplesMap ;
+    rr:logicalTable map:extensionGeoCacheSQL ;
+    rr:subjectMap [
+        rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/objects/{address_uuid}"
+    ] ;
+    rr:predicateObjectMap [
+        rr:predicate rdf:type ; rr:objectMap [ rr:column "address_class" ; rr:termType rr:IRI ]
+    ], [
+        rr:predicate core:hasFacet ; rr:objectMap [ rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/facets/{address_facet_uuid}" ]
+    ] .
+
+map:ipAddressFacetFromGeoCache
+    a rr:TriplesMap ;
+    rr:logicalTable map:extensionGeoCacheSQL ;
+    rr:subjectMap [
+        rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/facets/{address_facet_uuid}"
+    ] ;
+    rr:predicateObjectMap [
+        rr:predicate rdf:type ; rr:objectMap [ rr:column "address_facet_class" ; rr:termType rr:IRI ]
+    ], [
+        rr:predicate observable:addressValue ; rr:objectMap [ rr:column "address_value" ; rr:datatype xsd:string ]
+    ] .
+
+map:autonomousSystem
+    a rr:TriplesMap ;
+    rr:logicalTable map:extensionGeoCacheSQL ;
+    rr:subjectMap [
+        rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/objects/{autonomous_system_uuid}" ;
+        rr:class observable:AutonomousSystem
+    ] ;
+    rr:predicateObjectMap [
+        rr:predicate core:hasFacet ; rr:objectMap [ rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/facets/{autonomous_system_facet_uuid}" ]
+    ] .
+
+map:autonomousSystemFacet
+    a rr:TriplesMap ;
+    rr:logicalTable map:extensionGeoCacheSQL ;
+    rr:subjectMap [
+        rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/facets/{autonomous_system_facet_uuid}" ;
+        rr:class observable:AutonomousSystemFacet
+    ] ;
+    rr:predicateObjectMap [
+        rr:predicate observable:number ; rr:objectMap [ rr:column "asn_number" ; rr:datatype xsd:integer ]
+    ] .
+
+map:inputRecord
+    a rr:TriplesMap ;
+    rr:logicalTable map:extensionInputSQL ;
+    rr:subjectMap [
+        rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/records/{record_uuid}" ;
+        rr:class evidence:SourceRecord
+    ] ;
+    rr:predicateObjectMap [
+        rr:predicate evidence:inSourceDataset ; rr:object dataset:
+    ], [
+        rr:predicate evidence:recordLocator ; rr:objectMap [ rr:column "locator" ; rr:datatype xsd:string ]
+    ], [
+        rr:predicate evidence:localIdentifier ; rr:objectMap [ rr:column "local_id" ; rr:datatype xsd:string ]
+    ] .
+
+map:inputObservation
+    a rr:TriplesMap ;
+    rr:logicalTable map:extensionInputSQL ;
+    rr:subjectMap [
+        rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/observations/{observation_uuid}" ;
+        rr:class evidence:EventObservation
+    ] ;
+    rr:predicateObjectMap [
+        rr:predicate evidence:observedAtDeployment ; rr:object deployment:
+    ], [
+        rr:predicate evidence:supportedByRecord ; rr:objectMap [ rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/records/{record_uuid}" ]
+    ], [
+        rr:predicate evidence:inSession ; rr:objectMap [ rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/sessions/{session_uuid}" ]
+    ], [
+        rr:predicate evidence:observedAtTime ; rr:objectMap [ rr:column "observed_at" ; rr:datatype xsd:dateTime ]
+    ], [
+        rr:predicate rdf:type ; rr:objectMap [ rr:column "observation_class" ; rr:termType rr:IRI ]
+    ], [
+        rr:predicate evidence:reportedRealm ; rr:objectMap [ rr:column "reported_realm" ; rr:datatype xsd:string ]
+    ], [
+        rr:predicate evidence:commandText ; rr:objectMap [ rr:column "command_text" ; rr:datatype xsd:string ]
+    ] .
+
 map:authSQL rr:sqlQuery """
 SELECT source_values.*,
     (substr(record_hash, 1, 8) || '-' || substr(record_hash, 9, 4) || '-8' ||
@@ -180,4 +678,446 @@ FROM (
         SELECT session::text FROM public.auth WHERE session IS NOT NULL
     ) session_keys
 ) hashes
+""" .
+
+# Extended logical SQL; only identity markers are substituted at startup.
+
+# Catalog creation time is not a per-session banner observation time.
+map:extensionClientsSQL rr:sqlQuery """
+WITH source_values AS (
+    SELECT c.id::text AS local_id,
+        'locator-v1:public.clients:id:int4:' || c.id::text AS locator,
+        c.version AS client_banner,
+        c."timestamp" AS row_created_at,
+        'record-v1:public.clients:id:int4:' || c.id::text AS record_name,
+        'observation:client-banner-v1:public.clients:id:int4:' || c.id::text AS observation_name
+    FROM public.clients c
+), hashes AS (
+    SELECT source_values.*,
+        encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
+            convert_to(record_name, 'UTF8')), 'hex') AS record_hash,
+        encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
+            convert_to(observation_name, 'UTF8')), 'hex') AS observation_hash
+    FROM source_values
+)
+SELECT hashes.*,
+    (substr(record_hash, 1, 8) || '-' || substr(record_hash, 9, 4) || '-8' ||
+     substr(record_hash, 14, 3) || '-' ||
+     substr('89ab', ((('x' || substr(record_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
+     substr(record_hash, 18, 3) || '-' || substr(record_hash, 21, 12)) AS record_uuid,
+    (substr(observation_hash, 1, 8) || '-' || substr(observation_hash, 9, 4) || '-8' ||
+     substr(observation_hash, 14, 3) || '-' ||
+     substr('89ab', ((('x' || substr(observation_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
+     substr(observation_hash, 18, 3) || '-' || substr(observation_hash, 21, 12)) AS observation_uuid
+FROM hashes
+""" .
+
+# New session context report retains existing record/session IDs. Stored protocol labels can include defaults.
+map:extensionSessionNetworkSQL rr:sqlQuery """
+WITH source_values AS (
+    SELECT s.id::text AS local_id,
+        'locator-v1:public.sessions:id:bpchar:' || s.id::text AS locator,
+        s.protocol AS protocol_name,
+        s.ip AS address_value,
+        CASE WHEN pg_input_is_valid(s.ip, 'inet') AND position('/' in s.ip) = 0 THEN CASE family(s.ip::inet) WHEN 4 THEN 'https://ontology.unifiedcyberontology.org/uco/observable/IPv4Address' WHEN 6 THEN 'https://ontology.unifiedcyberontology.org/uco/observable/IPv6Address' END END AS address_class,
+        CASE WHEN pg_input_is_valid(s.ip, 'inet') AND position('/' in s.ip) = 0 THEN CASE family(s.ip::inet) WHEN 4 THEN 'https://ontology.unifiedcyberontology.org/uco/observable/IPv4AddressFacet' WHEN 6 THEN 'https://ontology.unifiedcyberontology.org/uco/observable/IPv6AddressFacet' END END AS address_facet_class,
+        'record-v1:public.sessions:id:bpchar:' || s.id::text AS record_name,
+        'observation:session-network-v1:public.sessions:id:bpchar:' || s.id::text AS observation_name,
+        'session-v1:public.sessions:id:bpchar:' || s.id::text AS session_name,
+        CASE WHEN pg_input_is_valid(s.ip, 'inet') AND position('/' in s.ip) = 0 THEN 'connection-v1:public.sessions:id:bpchar:' || s.id::text END AS connection_name,
+        CASE WHEN pg_input_is_valid(s.ip, 'inet') AND position('/' in s.ip) = 0 THEN 'connection-facet-v1:public.sessions:id:bpchar:' || s.id::text END AS connection_facet_name,
+        CASE WHEN pg_input_is_valid(s.ip, 'inet') AND position('/' in s.ip) = 0 THEN 'ip-address-v1:literal:text:' || s.ip END AS address_name,
+        CASE WHEN pg_input_is_valid(s.ip, 'inet') AND position('/' in s.ip) = 0 THEN 'ip-address-facet-v1:literal:text:' || s.ip END AS address_facet_name
+    FROM public.sessions s
+), hashes AS (
+    SELECT source_values.*,
+        encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
+            convert_to(record_name, 'UTF8')), 'hex') AS record_hash,
+        encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
+            convert_to(observation_name, 'UTF8')), 'hex') AS observation_hash,
+        encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
+            convert_to(session_name, 'UTF8')), 'hex') AS session_hash,
+        encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
+            convert_to(connection_name, 'UTF8')), 'hex') AS connection_hash,
+        encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
+            convert_to(connection_facet_name, 'UTF8')), 'hex') AS connection_facet_hash,
+        encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
+            convert_to(address_name, 'UTF8')), 'hex') AS address_hash,
+        encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
+            convert_to(address_facet_name, 'UTF8')), 'hex') AS address_facet_hash
+    FROM source_values
+)
+SELECT hashes.*,
+    (substr(record_hash, 1, 8) || '-' || substr(record_hash, 9, 4) || '-8' ||
+     substr(record_hash, 14, 3) || '-' ||
+     substr('89ab', ((('x' || substr(record_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
+     substr(record_hash, 18, 3) || '-' || substr(record_hash, 21, 12)) AS record_uuid,
+    (substr(observation_hash, 1, 8) || '-' || substr(observation_hash, 9, 4) || '-8' ||
+     substr(observation_hash, 14, 3) || '-' ||
+     substr('89ab', ((('x' || substr(observation_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
+     substr(observation_hash, 18, 3) || '-' || substr(observation_hash, 21, 12)) AS observation_uuid,
+    (substr(session_hash, 1, 8) || '-' || substr(session_hash, 9, 4) || '-8' ||
+     substr(session_hash, 14, 3) || '-' ||
+     substr('89ab', ((('x' || substr(session_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
+     substr(session_hash, 18, 3) || '-' || substr(session_hash, 21, 12)) AS session_uuid,
+    (substr(connection_hash, 1, 8) || '-' || substr(connection_hash, 9, 4) || '-8' ||
+     substr(connection_hash, 14, 3) || '-' ||
+     substr('89ab', ((('x' || substr(connection_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
+     substr(connection_hash, 18, 3) || '-' || substr(connection_hash, 21, 12)) AS connection_uuid,
+    (substr(connection_facet_hash, 1, 8) || '-' || substr(connection_facet_hash, 9, 4) || '-8' ||
+     substr(connection_facet_hash, 14, 3) || '-' ||
+     substr('89ab', ((('x' || substr(connection_facet_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
+     substr(connection_facet_hash, 18, 3) || '-' || substr(connection_facet_hash, 21, 12)) AS connection_facet_uuid,
+    (substr(address_hash, 1, 8) || '-' || substr(address_hash, 9, 4) || '-8' ||
+     substr(address_hash, 14, 3) || '-' ||
+     substr('89ab', ((('x' || substr(address_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
+     substr(address_hash, 18, 3) || '-' || substr(address_hash, 21, 12)) AS address_uuid,
+    (substr(address_facet_hash, 1, 8) || '-' || substr(address_facet_hash, 9, 4) || '-8' ||
+     substr(address_facet_hash, 14, 3) || '-' ||
+     substr('89ab', ((('x' || substr(address_facet_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
+     substr(address_facet_hash, 18, 3) || '-' || substr(address_facet_hash, 21, 12)) AS address_facet_uuid
+FROM hashes
+""" .
+
+# Current per-session client attributes; no reconstructed attribute event time or truncated terminal dimensions.
+map:extensionSessionClientSQL rr:sqlQuery """
+WITH source_values AS (
+    SELECT s.id::text AS local_id,
+        'locator-v1:public.sessions:id:bpchar:' || s.id::text AS locator,
+        c.version AS client_banner,
+        s.termsize AS terminal_size_raw,
+        CASE WHEN char_length(s.termsize) < 7 AND s.termsize ~ '^[0-9]+x[0-9]+$' THEN split_part(s.termsize, 'x', 1)::integer END AS terminal_columns,
+        CASE WHEN char_length(s.termsize) < 7 AND s.termsize ~ '^[0-9]+x[0-9]+$' THEN split_part(s.termsize, 'x', 2)::integer END AS terminal_rows,
+        'record-v1:public.sessions:id:bpchar:' || s.id::text AS record_name,
+        'record-v1:public.clients:id:int4:' || c.id::text AS client_record_name,
+        'observation:session-client-state-v1:public.sessions:id:bpchar:' || s.id::text AS observation_name,
+        'session-v1:public.sessions:id:bpchar:' || s.id::text AS session_name
+    FROM public.sessions s
+    LEFT JOIN public.clients c ON c.id = s.client
+    WHERE c.version IS NOT NULL OR (char_length(s.termsize) < 7 AND s.termsize ~ '^[0-9]+x[0-9]+$')
+), hashes AS (
+    SELECT source_values.*,
+        encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
+            convert_to(record_name, 'UTF8')), 'hex') AS record_hash,
+        encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
+            convert_to(client_record_name, 'UTF8')), 'hex') AS client_record_hash,
+        encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
+            convert_to(observation_name, 'UTF8')), 'hex') AS observation_hash,
+        encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
+            convert_to(session_name, 'UTF8')), 'hex') AS session_hash
+    FROM source_values
+)
+SELECT hashes.*,
+    (substr(record_hash, 1, 8) || '-' || substr(record_hash, 9, 4) || '-8' ||
+     substr(record_hash, 14, 3) || '-' ||
+     substr('89ab', ((('x' || substr(record_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
+     substr(record_hash, 18, 3) || '-' || substr(record_hash, 21, 12)) AS record_uuid,
+    (substr(client_record_hash, 1, 8) || '-' || substr(client_record_hash, 9, 4) || '-8' ||
+     substr(client_record_hash, 14, 3) || '-' ||
+     substr('89ab', ((('x' || substr(client_record_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
+     substr(client_record_hash, 18, 3) || '-' || substr(client_record_hash, 21, 12)) AS client_record_uuid,
+    (substr(observation_hash, 1, 8) || '-' || substr(observation_hash, 9, 4) || '-8' ||
+     substr(observation_hash, 14, 3) || '-' ||
+     substr('89ab', ((('x' || substr(observation_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
+     substr(observation_hash, 18, 3) || '-' || substr(observation_hash, 21, 12)) AS observation_uuid,
+    (substr(session_hash, 1, 8) || '-' || substr(session_hash, 9, 4) || '-8' ||
+     substr(session_hash, 14, 3) || '-' ||
+     substr('89ab', ((('x' || substr(session_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
+     substr(session_hash, 18, 3) || '-' || substr(session_hash, 21, 12)) AS session_uuid
+FROM hashes
+""" .
+
+# Fingerprint reports assert neither authentication acceptance nor an unknown digest algorithm or full public key.
+map:extensionKeyFingerprintsSQL rr:sqlQuery """
+WITH source_values AS (
+    SELECT k.id::text AS local_id,
+        'locator-v1:public.keyfingerprints:id:int4:' || k.id::text AS locator,
+        k.username AS presented_username,
+        k.fingerprint AS fingerprint_value,
+        'ssh-public-key'::text AS fingerprint_kind,
+        'record-v1:public.keyfingerprints:id:int4:' || k.id::text AS record_name,
+        'observation:client-key-fingerprint-v1:public.keyfingerprints:id:int4:' || k.id::text AS observation_name,
+        'session-v1:public.sessions:id:bpchar:' || k.session::text AS session_name,
+        CASE WHEN k.fingerprint IS NOT NULL AND k.fingerprint <> '' THEN 'fingerprint-v1:public.keyfingerprints:id:int4:' || k.id::text END AS fingerprint_name
+    FROM public.keyfingerprints k
+), hashes AS (
+    SELECT source_values.*,
+        encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
+            convert_to(record_name, 'UTF8')), 'hex') AS record_hash,
+        encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
+            convert_to(observation_name, 'UTF8')), 'hex') AS observation_hash,
+        encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
+            convert_to(session_name, 'UTF8')), 'hex') AS session_hash,
+        encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
+            convert_to(fingerprint_name, 'UTF8')), 'hex') AS fingerprint_hash
+    FROM source_values
+)
+SELECT hashes.*,
+    (substr(record_hash, 1, 8) || '-' || substr(record_hash, 9, 4) || '-8' ||
+     substr(record_hash, 14, 3) || '-' ||
+     substr('89ab', ((('x' || substr(record_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
+     substr(record_hash, 18, 3) || '-' || substr(record_hash, 21, 12)) AS record_uuid,
+    (substr(observation_hash, 1, 8) || '-' || substr(observation_hash, 9, 4) || '-8' ||
+     substr(observation_hash, 14, 3) || '-' ||
+     substr('89ab', ((('x' || substr(observation_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
+     substr(observation_hash, 18, 3) || '-' || substr(observation_hash, 21, 12)) AS observation_uuid,
+    (substr(session_hash, 1, 8) || '-' || substr(session_hash, 9, 4) || '-8' ||
+     substr(session_hash, 14, 3) || '-' ||
+     substr('89ab', ((('x' || substr(session_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
+     substr(session_hash, 18, 3) || '-' || substr(session_hash, 21, 12)) AS session_uuid,
+    (substr(fingerprint_hash, 1, 8) || '-' || substr(fingerprint_hash, 9, 4) || '-8' ||
+     substr(fingerprint_hash, 14, 3) || '-' ||
+     substr('89ab', ((('x' || substr(fingerprint_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
+     substr(fingerprint_hash, 18, 3) || '-' || substr(fingerprint_hash, 21, 12)) AS fingerprint_uuid
+FROM hashes
+""" .
+
+# Reported recording storage paths do not establish current availability or complete session coverage.
+map:extensionTerminalRecordingsSQL rr:sqlQuery """
+WITH source_values AS (
+    SELECT t.id::text AS local_id,
+        'locator-v1:public.ttylog:id:int4:' || t.id::text AS locator,
+        t.ttylog AS file_path,
+        'record-v1:public.ttylog:id:int4:' || t.id::text AS record_name,
+        'observation:terminal-recording-v1:public.ttylog:id:int4:' || t.id::text AS observation_name,
+        'session-v1:public.sessions:id:bpchar:' || t.session::text AS session_name,
+        CASE WHEN t.ttylog IS NOT NULL AND t.ttylog <> '' THEN 'terminal-recording-v1:public.ttylog:id:int4:' || t.id::text END AS artifact_name,
+        CASE WHEN t.ttylog IS NOT NULL AND t.ttylog <> '' THEN 'terminal-recording-file-facet-v1:public.ttylog:id:int4:' || t.id::text END AS file_facet_name
+    FROM public.ttylog t
+), hashes AS (
+    SELECT source_values.*,
+        encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
+            convert_to(record_name, 'UTF8')), 'hex') AS record_hash,
+        encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
+            convert_to(observation_name, 'UTF8')), 'hex') AS observation_hash,
+        encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
+            convert_to(session_name, 'UTF8')), 'hex') AS session_hash,
+        encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
+            convert_to(artifact_name, 'UTF8')), 'hex') AS artifact_hash,
+        encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
+            convert_to(file_facet_name, 'UTF8')), 'hex') AS file_facet_hash
+    FROM source_values
+)
+SELECT hashes.*,
+    (substr(record_hash, 1, 8) || '-' || substr(record_hash, 9, 4) || '-8' ||
+     substr(record_hash, 14, 3) || '-' ||
+     substr('89ab', ((('x' || substr(record_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
+     substr(record_hash, 18, 3) || '-' || substr(record_hash, 21, 12)) AS record_uuid,
+    (substr(observation_hash, 1, 8) || '-' || substr(observation_hash, 9, 4) || '-8' ||
+     substr(observation_hash, 14, 3) || '-' ||
+     substr('89ab', ((('x' || substr(observation_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
+     substr(observation_hash, 18, 3) || '-' || substr(observation_hash, 21, 12)) AS observation_uuid,
+    (substr(session_hash, 1, 8) || '-' || substr(session_hash, 9, 4) || '-8' ||
+     substr(session_hash, 14, 3) || '-' ||
+     substr('89ab', ((('x' || substr(session_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
+     substr(session_hash, 18, 3) || '-' || substr(session_hash, 21, 12)) AS session_uuid,
+    (substr(artifact_hash, 1, 8) || '-' || substr(artifact_hash, 9, 4) || '-8' ||
+     substr(artifact_hash, 14, 3) || '-' ||
+     substr('89ab', ((('x' || substr(artifact_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
+     substr(artifact_hash, 18, 3) || '-' || substr(artifact_hash, 21, 12)) AS artifact_uuid,
+    (substr(file_facet_hash, 1, 8) || '-' || substr(file_facet_hash, 9, 4) || '-8' ||
+     substr(file_facet_hash, 14, 3) || '-' ||
+     substr('89ab', ((('x' || substr(file_facet_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
+     substr(file_facet_hash, 18, 3) || '-' || substr(file_facet_hash, 21, 12)) AS file_facet_uuid
+FROM hashes
+""" .
+
+# Capture/transfer types are independent. No inferred failure from NULLs. SHA256 follows the inspected producer.
+map:extensionDownloadsSQL rr:sqlQuery """
+WITH source_values AS (
+    SELECT d.id::text AS local_id,
+        'locator-v1:public.downloads:id:int4:' || d.id::text AS locator,
+        d."timestamp" AS observed_at,
+        d.url AS url_value,
+        d.outfile AS file_path,
+        d.shasum AS raw_shasum,
+        d.source AS reported_capture_source,
+        CASE WHEN d.outfile IS NOT NULL AND d.outfile <> '' THEN 'https://example.org/honeypot/evidence/FileCaptureObservation' END AS capture_class,
+        CASE WHEN d.url IS NOT NULL AND d.url <> '' THEN 'https://example.org/honeypot/evidence/FileTransferObservation' END AS transfer_class,
+        CASE WHEN d.source LIKE 'redir %' THEN 'redirection' WHEN d.source = 'stdin' THEN 'stdin' WHEN d.source LIKE 'scp %' THEN 'scp' WHEN d.source LIKE 'sftp %' THEN 'sftp' END AS capture_method,
+        CASE WHEN d.source LIKE 'redir %' THEN NULLIF(substr(d.source, 7), '') WHEN d.source LIKE 'scp %' THEN NULLIF(substr(d.source, 5), '') END AS target_path,
+        CASE WHEN d.outfile IS NOT NULL AND d.outfile <> '' AND d.shasum ~ '^[0-9A-Fa-f]{64}$' THEN d.shasum END AS hash_value,
+        CASE WHEN d.outfile IS NOT NULL AND d.outfile <> '' AND d.shasum ~ '^[0-9A-Fa-f]{64}$' THEN 'SHA256' END AS hash_method,
+        'record-v1:public.downloads:id:int4:' || d.id::text AS record_name,
+        'observation:file-report-v1:public.downloads:id:int4:' || d.id::text AS observation_name,
+        'session-v1:public.sessions:id:bpchar:' || d.session::text AS session_name,
+        CASE WHEN d.outfile IS NOT NULL AND d.outfile <> '' THEN 'captured-file-v1:public.downloads:id:int4:' || d.id::text END AS artifact_name,
+        CASE WHEN d.outfile IS NOT NULL AND d.outfile <> '' THEN 'captured-file-facet-v1:public.downloads:id:int4:' || d.id::text END AS file_facet_name,
+        CASE WHEN d.outfile IS NOT NULL AND d.outfile <> '' AND d.shasum ~ '^[0-9A-Fa-f]{64}$' THEN 'captured-content-facet-v1:public.downloads:id:int4:' || d.id::text END AS content_facet_name,
+        CASE WHEN d.outfile IS NOT NULL AND d.outfile <> '' AND d.shasum ~ '^[0-9A-Fa-f]{64}$' THEN 'captured-content-hash-v1:public.downloads:id:int4:' || d.id::text END AS hash_name,
+        CASE WHEN d.url IS NOT NULL AND d.url <> '' THEN 'requested-url-v1:public.downloads:id:int4:' || d.id::text END AS url_name,
+        CASE WHEN d.url IS NOT NULL AND d.url <> '' THEN 'requested-url-facet-v1:public.downloads:id:int4:' || d.id::text END AS url_facet_name
+    FROM public.downloads d
+), hashes AS (
+    SELECT source_values.*,
+        encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
+            convert_to(record_name, 'UTF8')), 'hex') AS record_hash,
+        encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
+            convert_to(observation_name, 'UTF8')), 'hex') AS observation_hash,
+        encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
+            convert_to(session_name, 'UTF8')), 'hex') AS session_hash,
+        encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
+            convert_to(artifact_name, 'UTF8')), 'hex') AS artifact_hash,
+        encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
+            convert_to(file_facet_name, 'UTF8')), 'hex') AS file_facet_hash,
+        encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
+            convert_to(content_facet_name, 'UTF8')), 'hex') AS content_facet_hash,
+        encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
+            convert_to(hash_name, 'UTF8')), 'hex') AS hash_hash,
+        encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
+            convert_to(url_name, 'UTF8')), 'hex') AS url_hash,
+        encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
+            convert_to(url_facet_name, 'UTF8')), 'hex') AS url_facet_hash
+    FROM source_values
+)
+SELECT hashes.*,
+    (substr(record_hash, 1, 8) || '-' || substr(record_hash, 9, 4) || '-8' ||
+     substr(record_hash, 14, 3) || '-' ||
+     substr('89ab', ((('x' || substr(record_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
+     substr(record_hash, 18, 3) || '-' || substr(record_hash, 21, 12)) AS record_uuid,
+    (substr(observation_hash, 1, 8) || '-' || substr(observation_hash, 9, 4) || '-8' ||
+     substr(observation_hash, 14, 3) || '-' ||
+     substr('89ab', ((('x' || substr(observation_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
+     substr(observation_hash, 18, 3) || '-' || substr(observation_hash, 21, 12)) AS observation_uuid,
+    (substr(session_hash, 1, 8) || '-' || substr(session_hash, 9, 4) || '-8' ||
+     substr(session_hash, 14, 3) || '-' ||
+     substr('89ab', ((('x' || substr(session_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
+     substr(session_hash, 18, 3) || '-' || substr(session_hash, 21, 12)) AS session_uuid,
+    (substr(artifact_hash, 1, 8) || '-' || substr(artifact_hash, 9, 4) || '-8' ||
+     substr(artifact_hash, 14, 3) || '-' ||
+     substr('89ab', ((('x' || substr(artifact_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
+     substr(artifact_hash, 18, 3) || '-' || substr(artifact_hash, 21, 12)) AS artifact_uuid,
+    (substr(file_facet_hash, 1, 8) || '-' || substr(file_facet_hash, 9, 4) || '-8' ||
+     substr(file_facet_hash, 14, 3) || '-' ||
+     substr('89ab', ((('x' || substr(file_facet_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
+     substr(file_facet_hash, 18, 3) || '-' || substr(file_facet_hash, 21, 12)) AS file_facet_uuid,
+    (substr(content_facet_hash, 1, 8) || '-' || substr(content_facet_hash, 9, 4) || '-8' ||
+     substr(content_facet_hash, 14, 3) || '-' ||
+     substr('89ab', ((('x' || substr(content_facet_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
+     substr(content_facet_hash, 18, 3) || '-' || substr(content_facet_hash, 21, 12)) AS content_facet_uuid,
+    (substr(hash_hash, 1, 8) || '-' || substr(hash_hash, 9, 4) || '-8' ||
+     substr(hash_hash, 14, 3) || '-' ||
+     substr('89ab', ((('x' || substr(hash_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
+     substr(hash_hash, 18, 3) || '-' || substr(hash_hash, 21, 12)) AS hash_uuid,
+    (substr(url_hash, 1, 8) || '-' || substr(url_hash, 9, 4) || '-8' ||
+     substr(url_hash, 14, 3) || '-' ||
+     substr('89ab', ((('x' || substr(url_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
+     substr(url_hash, 18, 3) || '-' || substr(url_hash, 21, 12)) AS url_uuid,
+    (substr(url_facet_hash, 1, 8) || '-' || substr(url_facet_hash, 9, 4) || '-8' ||
+     substr(url_facet_hash, 14, 3) || '-' ||
+     substr('89ab', ((('x' || substr(url_facet_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
+     substr(url_facet_hash, 18, 3) || '-' || substr(url_facet_hash, 21, 12)) AS url_facet_uuid
+FROM hashes
+""" .
+
+# Independent current country/ASN descriptions derive from cache records. No invented original source or lookup time.
+map:extensionGeoCacheSQL rr:sqlQuery """
+WITH source_values AS (
+    SELECT g.ip AS local_id,
+        'locator-v1:public.ip_geo_cache:ip:varchar:' || g.ip::text AS locator,
+        g.ip AS address_value,
+        CASE WHEN pg_input_is_valid(g.ip, 'inet') AND position('/' in g.ip) = 0 THEN CASE family(g.ip::inet) WHEN 4 THEN 'https://ontology.unifiedcyberontology.org/uco/observable/IPv4Address' WHEN 6 THEN 'https://ontology.unifiedcyberontology.org/uco/observable/IPv6Address' END END AS address_class,
+        CASE WHEN pg_input_is_valid(g.ip, 'inet') AND position('/' in g.ip) = 0 THEN CASE family(g.ip::inet) WHEN 4 THEN 'https://ontology.unifiedcyberontology.org/uco/observable/IPv4AddressFacet' WHEN 6 THEN 'https://ontology.unifiedcyberontology.org/uco/observable/IPv6AddressFacet' END END AS address_facet_class,
+        g.country_iso::text AS country_code,
+        g.country_name,
+        g.asn AS asn_number,
+        g.asn_org AS asn_organization_name,
+        g.looked_up_at AS cache_recorded_at,
+        'record-v1:public.ip_geo_cache:ip:varchar:' || g.ip::text AS record_name,
+        CASE WHEN NULLIF(g.country_iso::text, '') IS NOT NULL OR NULLIF(g.country_name, '') IS NOT NULL THEN 'enrichment:country-current-v1:public.ip_geo_cache:ip:varchar:' || g.ip END AS country_result_name,
+        CASE WHEN g.asn IS NOT NULL OR NULLIF(g.asn_org, '') IS NOT NULL THEN 'enrichment:asn-current-v1:public.ip_geo_cache:ip:varchar:' || g.ip END AS asn_result_name,
+        CASE WHEN pg_input_is_valid(g.ip, 'inet') AND position('/' in g.ip) = 0 THEN 'ip-address-v1:literal:text:' || g.ip END AS address_name,
+        CASE WHEN pg_input_is_valid(g.ip, 'inet') AND position('/' in g.ip) = 0 THEN 'ip-address-facet-v1:literal:text:' || g.ip END AS address_facet_name,
+        CASE WHEN g.asn >= 0 THEN 'autonomous-system-v1:public.ip_geo_cache:ip:varchar:' || octet_length(convert_to(g.ip, 'UTF8'))::text || ':' || g.ip || ':asn:int4:' || g.asn::text END AS autonomous_system_name,
+        CASE WHEN g.asn >= 0 THEN 'autonomous-system-facet-v1:public.ip_geo_cache:ip:varchar:' || octet_length(convert_to(g.ip, 'UTF8'))::text || ':' || g.ip || ':asn:int4:' || g.asn::text END AS autonomous_system_facet_name
+    FROM public.ip_geo_cache g
+), hashes AS (
+    SELECT source_values.*,
+        encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
+            convert_to(record_name, 'UTF8')), 'hex') AS record_hash,
+        encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
+            convert_to(country_result_name, 'UTF8')), 'hex') AS country_result_hash,
+        encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
+            convert_to(asn_result_name, 'UTF8')), 'hex') AS asn_result_hash,
+        encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
+            convert_to(address_name, 'UTF8')), 'hex') AS address_hash,
+        encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
+            convert_to(address_facet_name, 'UTF8')), 'hex') AS address_facet_hash,
+        encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
+            convert_to(autonomous_system_name, 'UTF8')), 'hex') AS autonomous_system_hash,
+        encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
+            convert_to(autonomous_system_facet_name, 'UTF8')), 'hex') AS autonomous_system_facet_hash
+    FROM source_values
+)
+SELECT hashes.*,
+    (substr(record_hash, 1, 8) || '-' || substr(record_hash, 9, 4) || '-8' ||
+     substr(record_hash, 14, 3) || '-' ||
+     substr('89ab', ((('x' || substr(record_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
+     substr(record_hash, 18, 3) || '-' || substr(record_hash, 21, 12)) AS record_uuid,
+    (substr(country_result_hash, 1, 8) || '-' || substr(country_result_hash, 9, 4) || '-8' ||
+     substr(country_result_hash, 14, 3) || '-' ||
+     substr('89ab', ((('x' || substr(country_result_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
+     substr(country_result_hash, 18, 3) || '-' || substr(country_result_hash, 21, 12)) AS country_result_uuid,
+    (substr(asn_result_hash, 1, 8) || '-' || substr(asn_result_hash, 9, 4) || '-8' ||
+     substr(asn_result_hash, 14, 3) || '-' ||
+     substr('89ab', ((('x' || substr(asn_result_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
+     substr(asn_result_hash, 18, 3) || '-' || substr(asn_result_hash, 21, 12)) AS asn_result_uuid,
+    (substr(address_hash, 1, 8) || '-' || substr(address_hash, 9, 4) || '-8' ||
+     substr(address_hash, 14, 3) || '-' ||
+     substr('89ab', ((('x' || substr(address_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
+     substr(address_hash, 18, 3) || '-' || substr(address_hash, 21, 12)) AS address_uuid,
+    (substr(address_facet_hash, 1, 8) || '-' || substr(address_facet_hash, 9, 4) || '-8' ||
+     substr(address_facet_hash, 14, 3) || '-' ||
+     substr('89ab', ((('x' || substr(address_facet_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
+     substr(address_facet_hash, 18, 3) || '-' || substr(address_facet_hash, 21, 12)) AS address_facet_uuid,
+    (substr(autonomous_system_hash, 1, 8) || '-' || substr(autonomous_system_hash, 9, 4) || '-8' ||
+     substr(autonomous_system_hash, 14, 3) || '-' ||
+     substr('89ab', ((('x' || substr(autonomous_system_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
+     substr(autonomous_system_hash, 18, 3) || '-' || substr(autonomous_system_hash, 21, 12)) AS autonomous_system_uuid,
+    (substr(autonomous_system_facet_hash, 1, 8) || '-' || substr(autonomous_system_facet_hash, 9, 4) || '-8' ||
+     substr(autonomous_system_facet_hash, 14, 3) || '-' ||
+     substr('89ab', ((('x' || substr(autonomous_system_facet_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
+     substr(autonomous_system_facet_hash, 18, 3) || '-' || substr(autonomous_system_facet_hash, 21, 12)) AS autonomous_system_facet_uuid
+FROM hashes
+""" .
+
+# Conservative input contract: true proves submission under the inspected producers; false/NULL are generic reports. No execution outcome.
+map:extensionInputSQL rr:sqlQuery """
+WITH source_values AS (
+    SELECT i.id::text AS local_id,
+        'locator-v1:public.input:id:int4:' || i.id::text AS locator,
+        i."timestamp" AS observed_at,
+        i.realm AS reported_realm,
+        i.input AS raw_input,
+        i.success AS raw_success,
+        CASE WHEN i.success IS TRUE THEN i.input END AS command_text,
+        CASE WHEN i.success IS TRUE THEN 'https://example.org/honeypot/evidence/CommandSubmissionObservation' ELSE 'https://example.org/honeypot/evidence/EventObservation' END AS observation_class,
+        'record-v1:public.input:id:int4:' || i.id::text AS record_name,
+        'observation:input-conservative-v1:public.input:id:int4:' || i.id::text AS observation_name,
+        'session-v1:public.sessions:id:bpchar:' || i.session::text AS session_name
+    FROM public.input i
+), hashes AS (
+    SELECT source_values.*,
+        encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
+            convert_to(record_name, 'UTF8')), 'hex') AS record_hash,
+        encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
+            convert_to(observation_name, 'UTF8')), 'hex') AS observation_hash,
+        encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
+            convert_to(session_name, 'UTF8')), 'hex') AS session_hash
+    FROM source_values
+)
+SELECT hashes.*,
+    (substr(record_hash, 1, 8) || '-' || substr(record_hash, 9, 4) || '-8' ||
+     substr(record_hash, 14, 3) || '-' ||
+     substr('89ab', ((('x' || substr(record_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
+     substr(record_hash, 18, 3) || '-' || substr(record_hash, 21, 12)) AS record_uuid,
+    (substr(observation_hash, 1, 8) || '-' || substr(observation_hash, 9, 4) || '-8' ||
+     substr(observation_hash, 14, 3) || '-' ||
+     substr('89ab', ((('x' || substr(observation_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
+     substr(observation_hash, 18, 3) || '-' || substr(observation_hash, 21, 12)) AS observation_uuid,
+    (substr(session_hash, 1, 8) || '-' || substr(session_hash, 9, 4) || '-8' ||
+     substr(session_hash, 14, 3) || '-' ||
+     substr('89ab', ((('x' || substr(session_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
+     substr(session_hash, 18, 3) || '-' || substr(session_hash, 21, 12)) AS session_uuid
+FROM hashes
 """ .
