@@ -89,7 +89,7 @@ if __name__ == "__main__":
     folder = Path(__file__).resolve().parent
     parser.add_argument("--host", help="Dashboard host; defaults to TARGET_HOST")
     parser.add_argument("--mapping-template", type=Path, default=folder / "mapping.ttl")
-    parser.add_argument("--facts-template", type=Path, default=folder / "facts.ttl.example")
+    parser.add_argument("--facts-template", type=Path, default=folder / "facts.ttl")
     parser.add_argument("--output", type=Path, default=folder / "generated/runtime")
     args = parser.parse_args()
     if args.new:

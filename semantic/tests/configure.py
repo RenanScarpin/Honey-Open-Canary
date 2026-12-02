@@ -17,7 +17,7 @@ SOURCE_NAMESPACE = "80cead13-5025-4ead-a92c-9665ff343342"
 def write_fixture(output):
     render_templates(
         HOST, DEPLOYMENT_ID, SOURCE_NAMESPACE,
-        SEMANTIC / "mapping.ttl", SEMANTIC / "facts.ttl.example", output,
+        SEMANTIC / "mapping.ttl", SEMANTIC / "facts.ttl", output,
     )
     shutil.copyfile(Path(__file__).with_name("ontop.properties"), output / "ontop.properties")
 

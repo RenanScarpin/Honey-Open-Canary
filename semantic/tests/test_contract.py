@@ -37,7 +37,7 @@ class PublicationContract(unittest.TestCase):
 
     def test_rendering_preserves_templates_and_reuses_identities(self):
         mapping = SEMANTIC / "mapping.ttl"
-        facts = SEMANTIC / "facts.ttl.example"
+        facts = SEMANTIC / "facts.ttl"
         original = (mapping.read_bytes(), facts.read_bytes())
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory)
@@ -59,7 +59,7 @@ class PublicationContract(unittest.TestCase):
             write_fixture(output)
             original = (output / "mapping.ttl").read_bytes()
             facts = Path(directory) / "facts.example"
-            facts.write_text((SEMANTIC / "facts.ttl.example").read_text() + "\n# __UNKNOWN_MARKER__\n")
+            facts.write_text((SEMANTIC / "facts.ttl").read_text() + "\n# __UNKNOWN_MARKER__\n")
             with self.assertRaisesRegex(ValueError, "Unfilled markers"):
                 render_templates(HOST, DEPLOYMENT_ID, SOURCE_NAMESPACE, SEMANTIC / "mapping.ttl", facts, output)
             self.assertEqual(original, (output / "mapping.ttl").read_bytes())
@@ -67,7 +67,7 @@ class PublicationContract(unittest.TestCase):
     def test_renderer_rejects_invalid_inputs_and_template_overwrite(self):
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "output"
-            mapping, facts = SEMANTIC / "mapping.ttl", SEMANTIC / "facts.ttl.example"
+            mapping, facts = SEMANTIC / "mapping.ttl", SEMANTIC / "facts.ttl"
             for host, deployment in [("honey.test/other", DEPLOYMENT_ID), (HOST, "invalid-uuid")]:
                 with self.assertRaises(ValueError):
                     render_templates(host, deployment, SOURCE_NAMESPACE, mapping, facts, output)

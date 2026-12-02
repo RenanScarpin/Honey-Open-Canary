@@ -79,7 +79,7 @@ services:
       SEMANTIC_SOURCE_NAMESPACE_UUID: ${SEMANTIC_SOURCE_NAMESPACE_UUID:?Set the persistent source UUID}
     volumes:
       - ./semantic/mapping.ttl:/templates/mapping.ttl:ro
-      - ./semantic/facts.ttl.example:/templates/facts.ttl.example:ro
+      - ./semantic/facts.ttl:/templates/facts.ttl:ro
       - semantic-rendered:/generated
     restart: "no"
 

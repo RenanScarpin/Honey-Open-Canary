@@ -3,4 +3,3 @@ __pycache__/
 generated/
 cache/
 /ontop.properties
-/facts.ttl

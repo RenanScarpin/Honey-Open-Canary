@@ -35,7 +35,7 @@ services:
       SEMANTIC_SOURCE_NAMESPACE_UUID: 80cead13-5025-4ead-a92c-9665ff343342
     volumes:
       - ../mapping.ttl:/templates/mapping.ttl:ro
-      - ../facts.ttl.example:/templates/facts.ttl.example:ro
+      - ../facts.ttl:/templates/facts.ttl:ro
       - rendered:/generated
   ontop:
     build:

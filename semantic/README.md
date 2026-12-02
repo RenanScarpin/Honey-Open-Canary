@@ -10,7 +10,7 @@ The public /sparql route is provided by the existing Nginx HTTPS server. Instanc
 |---|---|
 | mapping.ttl | Versioned R2RML template: logical SQL tables, canonical identity names, classes, and predicates. Only identity/publication markers are substituted. |
 | ontop.properties.example | Connection example. Copy to the ignored ontop.properties and fill it manually. |
-| facts.ttl.example | Versioned installation/dataset metadata template. Identity values are substituted at startup. |
+| facts.ttl | Versioned installation/dataset metadata template. Identity values are substituted at startup. |
 | semantic-rendered volume | Final mapping.ttl and facts.ttl, mounted read-only by Ontop. |
 | ../honeypotOntology/ontology | Original ontology modules mounted separately; their imports are preserved. |
 | cache/catalog.xml | Offline resolution of external imports, followed by the original local ontology catalog. |
