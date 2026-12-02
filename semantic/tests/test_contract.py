@@ -10,11 +10,11 @@ import tempfile
 import unittest
 import uuid
 
-from rdflib import Graph, RDF
+from rdflib import BNode, Graph, RDF, URIRef
 from rdflib.namespace import OWL
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from check_config import CORE, EVIDENCE, INFRA, OBSERVABLE, validate_configuration
+from check_config import CORE, EVIDENCE, INFRA, OBSERVABLE, RR, validate_configuration
 from configure import DEPLOYMENT_ID, HOST, SEMANTIC, SOURCE_NAMESPACE, write_fixture
 from identity import infrastructure_uuids, render_templates, uuid_v8
 
@@ -130,7 +130,16 @@ class PublicationContract(unittest.TestCase):
             software = set(a.objects(deployment, INFRA.hasSoftware))
             self.assertEqual(len(software), 3)
             self.assertEqual(software, set(b.objects(deployment, INFRA.hasSoftware)))
-            self.assertEqual(set(a.objects(None, CORE.hasFacet)), set(b.objects(None, CORE.hasFacet)))
+            # Blank-node labels have no cross-document identity contract.
+            for graph in [a, b]:
+                facets = list(graph.objects(None, CORE.hasFacet))
+                self.assertEqual(len(set(facets)), 3)
+                self.assertTrue(all(isinstance(facet, BNode) for facet in facets))
+                versions = {
+                    (str(graph.value(owner, CORE.name)), str(graph.value(facet, OBSERVABLE.version)))
+                    for owner, facet in graph.subject_objects(CORE.hasFacet)
+                }
+                self.assertEqual(versions, {("Cowrie", "3.1.2"), ("PostgreSQL", "17"), ("Ontop", "5.5.0")})
             self.assertEqual(set(a.objects(deployment, INFRA.presentsEnvironment)), set(b.objects(deployment, INFRA.presentsEnvironment)))
             self.assertNotEqual(set(a.subjects(RDF.type, EVIDENCE.SourceDataset)), set(b.subjects(RDF.type, EVIDENCE.SourceDataset)))
             other = infrastructure_uuids(str(uuid.NAMESPACE_URL))
@@ -145,6 +154,35 @@ class PublicationContract(unittest.TestCase):
             facts.write_text(facts.read_text().replace(component, str(uuid.NAMESPACE_DNS)))
             with self.assertRaisesRegex(ValueError, "infrastructure identity"):
                 validate_configuration(output / "mapping.ttl", facts, output / "ontop.properties")
+
+    def test_internal_facets_are_blank_nodes_with_matching_term_maps(self):
+        mapping = Graph().parse(SEMANTIC / "mapping.ttl")
+        columns = set()
+        for pair in mapping.subjects(RR.predicate, CORE.hasFacet):
+            term_map = mapping.value(pair, RR.objectMap)
+            self.assertEqual(mapping.value(term_map, RR.termType), RR.BlankNode)
+            column = mapping.value(term_map, RR.column)
+            columns.add(column)
+            subjects = [subject for subject in mapping.subjects(RR.column, column)
+                        if (None, RR.subjectMap, subject) in mapping]
+            self.assertTrue(subjects, column)
+            self.assertTrue(all(mapping.value(subject, RR.termType) == RR.BlankNode for subject in subjects))
+        self.assertEqual(len(columns), 6)
+        self.assertNotIn("/facets/", (SEMANTIC / "mapping.ttl").read_text())
+        self.assertNotRegex((SEMANTIC / "mapping.ttl").read_text(), r"_facet_(?:hash|uuid)\b")
+
+    def test_configuration_rejects_a_named_internal_software_facet(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory)
+            write_fixture(output)
+            path = output / "facts.ttl"
+            facts = Graph().parse(path)
+            owner, facet = next(facts.subject_objects(CORE.hasFacet))
+            facts.remove((owner, CORE.hasFacet, facet))
+            facts.add((owner, CORE.hasFacet, URIRef("https://honey.test/retired-facet")))
+            facts.serialize(path, format="turtle")
+            with self.assertRaisesRegex(ValueError, "blank-node SoftwareFacet"):
+                validate_configuration(output / "mapping.ttl", path, output / "ontop.properties")
 
     def test_curated_infrastructure_matches_deployment_manifests(self):
         source = SEMANTIC.parent

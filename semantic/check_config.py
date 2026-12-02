@@ -6,7 +6,7 @@ import re
 from urllib.parse import urlsplit
 import uuid
 
-from rdflib import Graph, Namespace, RDF, URIRef
+from rdflib import BNode, Graph, Namespace, RDF, URIRef
 
 from identity import infrastructure_uuids, uuid_v8
 
@@ -60,7 +60,11 @@ def validate_configuration(mapping_path, facts_path, properties_path, target_hos
     identities = infrastructure_uuids(deployment_id)
     for component in ["COWRIE", "POSTGRESQL", "ONTOP"]:
         software = URIRef(f"{deployment}/software/{identities[component + '_SOFTWARE_UUID']}")
-        facet = URIRef(f"{deployment}/facets/{identities[component + '_SOFTWARE_FACET_UUID']}")
+        if (deployment, INFRA.hasSoftware, software) not in facts:
+            raise ValueError(f"Missing or inconsistent infrastructure identity: {component}")
+        facet = single(facts.objects(software, CORE.hasFacet), f"{component} software facet")
+        if not isinstance(facet, BNode):
+            raise ValueError(f"Expected a blank-node SoftwareFacet: {component}")
         expected = [
             (deployment, INFRA.hasSoftware, software),
             (software, RDF.type, OBSERVABLE.Software),
@@ -73,6 +77,9 @@ def validate_configuration(mapping_path, facts_path, properties_path, target_hos
     if (deployment, INFRA.presentsEnvironment, environment) not in facts or (environment, RDF.type, INFRA.PresentedEnvironment) not in facts:
         raise ValueError("Missing or inconsistent presented-environment identity")
 
+    for term_map in mapping.subjects(RR.termType, RR.BlankNode):
+        if not str(mapping.value(term_map, RR.column)).endswith("_facet_name"):
+            raise ValueError("Expected a canonical column for an internal facet blank node")
     for template in mapping.objects(None, RR.template):
         if not str(template).startswith(str(deployment) + "/"):
             raise ValueError("A resource template uses a different publication base")
@@ -89,10 +96,14 @@ def validate_configuration(mapping_path, facts_path, properties_path, target_hos
                 raise ValueError(f"Mapping constant disagrees with facts: {predicate}")
 
     seeds = set()
+    facet_scopes = set()
     for query in mapping.objects(None, RR.sqlQuery):
         seeds.update(re.findall(r"decode\('([0-9a-fA-F]{32})',\s*'hex'\)", str(query)))
+        facet_scopes.update(re.findall(r"'([0-9a-f-]{36}):[a-z-]*facet-v1:", str(query)))
     if {seed.lower() for seed in seeds} != {namespace.hex}:
         raise ValueError("SQL UUID namespace and session scope disagree")
+    if facet_scopes != {str(namespace)}:
+        raise ValueError("Facet blank-node scope and source namespace disagree")
 
     properties = {}
     for line in properties_path.read_text().splitlines():

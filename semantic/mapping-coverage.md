@@ -2,7 +2,7 @@
 
 [mapping.ttl](mapping.ttl) is the authoritative, manually maintained R2RML template. It contains 38 TriplesMaps and 11 SQL logical tables publishing eight of the ten existing source tables. Identity/publication markers are substituted at startup; semantic assertions remain manually authored in mapping.ttl and facts.ttl.
 
-The implementation uses existing ontology terms. The producers, capture schema and ontology are unchanged. The renderer computes the additional installation-level UUIDs without generating RDF rules. The administrative reader script grants SELECT explicitly on the eight mapped tables and revokes the former sensors/campaign_events grants.
+The implementation uses existing ontology terms. The producers, capture schema and ontology vocabulary are unchanged; the provisional facet publication policy is documented separately. The renderer computes the additional installation-level UUIDs without generating RDF rules. The administrative reader script grants SELECT explicitly on the eight mapped tables and revokes the former sensors/campaign_events grants.
 
 ## Table coverage
 
@@ -25,7 +25,7 @@ facts.ttl is the versioned metadata template. infra:hasSoftware links the deploy
 
 infra:presentsEnvironment identifies an infra:PresentedEnvironment named db-prod-02, taken from the capture configuration. This describes the advertised persona, independently of the real host or installed OpenSSH. No service/port assertion is invented.
 
-The seven infrastructure UUID markers derive from the deployment UUID and explicit canonical names in identity.py. They do not depend on the SQL source lifecycle, need no new .env values, and do not reuse old sensor-record identities. Software resources use /software/{uuid}; the environment uses /environments/{uuid}; named software facets use /facets/{uuid}. Facet identification remains unchanged while blank-node policy is discussed.
+The four infrastructure UUID markers derive from the deployment UUID and explicit canonical names in identity.py. They do not depend on the SQL source lifecycle, need no new .env values, and do not reuse old sensor-record identities. Software resources use /software/{uuid}; the environment uses /environments/{uuid}. Software facets are inline blank nodes without UUID markers.
 
 ## Shared mapping and identity rules
 
@@ -52,14 +52,17 @@ Resource template suffixes used by the mapping:
 | observation_uuid | /observations/{observation_uuid} |
 | session_uuid | /sessions/{session_uuid} |
 | connection_uuid, address_uuid, fingerprint_uuid, url_uuid, autonomous_system_uuid | /objects/{column} |
-| connection_facet_uuid, address_facet_uuid, file_facet_uuid, content_facet_uuid, url_facet_uuid, autonomous_system_facet_uuid | /facets/{column} |
 | artifact_uuid | /artifacts/{artifact_uuid} |
 | hash_uuid | /hashes/{hash_uuid} |
 | country_result_uuid, asn_result_uuid | /results/{column} |
 
 Each suffix is prefixed with `https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__`; `{column}` denotes the actual UUID column placeholder. A NULL UUID suppresses the corresponding R2RML term; do not concatenate NULL UUIDs into partial IRIs.
 
-All queries reuse the existing UUIDv8 algorithm and namespace marker. Exact canonical inputs are explicit `*_name` columns, with `*_hash` and `*_uuid` inspection columns. Use final UUIDs for IRIs. Existing record/session names are preserved; additional reports have separate versioned rules. Startup uses the same markers and identity.py renderer.
+Named resources reuse the existing UUIDv8 algorithm and namespace marker. Exact canonical inputs are explicit `*_name` columns, with `*_hash` and `*_uuid` inspection columns. Use final UUIDs for IRIs. Existing record/session names are preserved; additional reports have separate versioned rules. Startup uses the same markers and identity.py renderer.
+
+Internal facets use `rr:column "column" ; rr:termType rr:BlankNode`, where `column` is the appropriate canonical `*_facet_name`. Each value starts with `__SOURCE_NAMESPACE_UUID__:` followed by the documented facet rule and key. Their subject/object column maps match, including address facets described by both sessions and the GeoIP cache. NULL canonical names suppress both links and descriptors. They require no facet hash/UUID calculations. Column-valued blank nodes avoid the template-hashing dependency on pgcrypto observed in Ontop 5.5.0 for mixed facet queries. Turtle facts use inline blank nodes for SoftwareFacet.
+
+The former /facets/{uuid} instance IRIs are no longer emitted. Retrieve characteristics through the unchanged parent IRI and complete property path in one source request or SERVICE block; blank-node labels are not stable references between responses. Do not share a facet across distinct parents merely because values match: UCO core:hasFacet is inverse-functional. Facet classes/properties remain unchanged. Independently referenced facets may use IRIs, but none currently require them. This provisional profile differs from the original UCO 1.5.0 validation shapes' IRI requirement; no SHACL is implemented or executed.
 
 Address descriptions share identity only for the exact stored address string within this source namespace; this does not merge actors or connections. No IP normalization is applied. Connections are session-scoped. AS descriptors are scoped to the cache row and AS number; the composite encoding length-prefixes the UTF-8 IP key. Capture/recording identities remain separate even when paths or digests match.
 
@@ -75,9 +78,9 @@ Publish the SourceRecord and a ClientAttributeObservation. Map `client_banner` t
 
 Publish a new SessionObservation with `evidence:describes` and `evidence:inSession` pointing to the existing session. Map `protocol_name` to `evidence:protocolName` as the exact stored source label, including documented legacy/default labels; it does not independently verify negotiation.
 
-Link `connection_uuid` using `evidence:networkConnection` from the report and `inter:sessionConnection` from the session. Type the connection as observable:NetworkConnection and attach its `connection_facet_uuid` through core:hasFacet. Type that facet as NetworkConnectionFacet; its observable:src points to `address_uuid`.
+Link `connection_uuid` using `evidence:networkConnection` from the report and `inter:sessionConnection` from the session. Type the connection as observable:NetworkConnection and attach its `connection_facet_name` blank node through core:hasFacet. Type that facet as NetworkConnectionFacet; its observable:src points to `address_uuid`.
 
-Use `address_class` as the address's type IRI, link `address_facet_uuid` through core:hasFacet, use `address_facet_class` as the facet's type IRI, and map `address_value` to observable:addressValue (`xsd:string`). Invalid IP/CIDR strings produce no address or connection resources. No destination, ports, or captured network timestamps are invented.
+Use `address_class` as the address's type IRI, link `address_facet_name` blank node through core:hasFacet, use `address_facet_class` as the facet's type IRI, and map `address_value` to observable:addressValue (`xsd:string`). Invalid IP/CIDR strings produce no address or connection resources. No destination, ports, or captured network timestamps are invented.
 
 Dynamic classes use `rr:predicate rdf:type` and an object map with `rr:column` plus `rr:termType rr:IRI`; `rr:class` itself takes a fixed IRI.
 
@@ -101,7 +104,7 @@ The kind `ssh-public-key` follows the inspected producer's fingerprint event. Do
 
 ### map:extensionTerminalRecordingsSQL
 
-Publish a TerminalRecordingObservation. Link `artifact_uuid` through evidence:describesObject and evidence:hasSupportingArtifact. Type the reported artifact as both evidence:TerminalRecording and evidence:CapturedFile. Attach `file_facet_uuid` through core:hasFacet, type it as observable:FileFacet, and map `file_path` to observable:filePath (`xsd:string`).
+Publish a TerminalRecordingObservation. Link `artifact_uuid` through evidence:describesObject and evidence:hasSupportingArtifact. Type the reported artifact as both evidence:TerminalRecording and evidence:CapturedFile. Attach `file_facet_name` blank node through core:hasFacet, type it as observable:FileFacet, and map `file_path` to observable:filePath (`xsd:string`).
 
 Missing/empty paths create no artifacts. Paths describe source-reported storage, not continued availability, public access, or complete session coverage.
 
@@ -117,9 +120,9 @@ Publish an EventObservation with the shared time/session/record/deployment field
 | artifact_uuid | evidence:describesObject; evidence:hasSupportingArtifact | CapturedFile |
 | url_uuid | evidence:requestedURL | observable:URL |
 
-Artifact: attach `file_facet_uuid` as a FileFacet and map `file_path` to observable:filePath. For a valid digest, also attach `content_facet_uuid` as ContentDataFacet, link observable:hash to `hash_uuid`, type that resource as types:Hash, and map `hash_method` to types:hashMethod (`xsd:string`) and `hash_value` to types:hashValue (`xsd:hexBinary`).
+Artifact: attach `file_facet_name` blank node as a FileFacet and map `file_path` to observable:filePath. For a valid digest, also attach `content_facet_name` blank node as ContentDataFacet, link observable:hash to `hash_uuid`, type that resource as types:Hash, and map `hash_method` to types:hashMethod (`xsd:string`) and `hash_value` to types:hashValue (`xsd:hexBinary`).
 
-URL: attach `url_facet_uuid` as URLFacet and map `url_value` to observable:fullValue (`xsd:string`). All facet links use core:hasFacet. Keep the URL separate from the captured file.
+URL: attach `url_facet_name` blank node as URLFacet and map `url_value` to observable:fullValue (`xsd:string`). All facet links use core:hasFacet. Keep the URL separate from the captured file.
 
 SHA256 follows the inspected Cowrie 3.1.2 producer, which computes hashlib.sha256 for captured contents; length alone would not establish the algorithm. Invalid digests or digests without a reported stored file create no typed hash resources. `raw_shasum` is for inspection.
 

@@ -6,7 +6,6 @@
 @prefix deployment: <https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__> .
 @prefix dataset: <https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/datasets/__DATASET_UUID__> .
 @prefix software: <https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/software/> .
-@prefix facet: <https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/facets/> .
 @prefix environment: <https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/environments/> .
 
 # Instance metadata only. Outcome individuals and vocabulary definitions belong to the ontology.
@@ -28,30 +27,27 @@ dataset:
 software:__COWRIE_SOFTWARE_UUID__
     a observable:Software ;
     core:name "Cowrie" ;
-    core:hasFacet facet:__COWRIE_SOFTWARE_FACET_UUID__ .
+    core:hasFacet [
+        a observable:SoftwareFacet ;
+        observable:version "3.1.2"
+    ] .
 
-facet:__COWRIE_SOFTWARE_FACET_UUID__
-    a observable:SoftwareFacet ;
-    observable:version "3.1.2" .
-
+# postgres:17 fixes the major series, without asserting a particular minor build.
 software:__POSTGRESQL_SOFTWARE_UUID__
     a observable:Software ;
     core:name "PostgreSQL" ;
-    core:hasFacet facet:__POSTGRESQL_SOFTWARE_FACET_UUID__ .
-
-# postgres:17 fixes the major series, without asserting a particular minor build.
-facet:__POSTGRESQL_SOFTWARE_FACET_UUID__
-    a observable:SoftwareFacet ;
-    observable:version "17" .
+    core:hasFacet [
+        a observable:SoftwareFacet ;
+        observable:version "17"
+    ] .
 
 software:__ONTOP_SOFTWARE_UUID__
     a observable:Software ;
     core:name "Ontop" ;
-    core:hasFacet facet:__ONTOP_SOFTWARE_FACET_UUID__ .
-
-facet:__ONTOP_SOFTWARE_FACET_UUID__
-    a observable:SoftwareFacet ;
-    observable:version "5.5.0" .
+    core:hasFacet [
+        a observable:SoftwareFacet ;
+        observable:version "5.5.0"
+    ] .
 
 # The advertised persona is independent of the real host or installed OpenSSH.
 environment:__PRESENTED_ENVIRONMENT_UUID__

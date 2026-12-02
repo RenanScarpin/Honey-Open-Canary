@@ -58,10 +58,12 @@ Infrastructure UUID markers are derived from the persistent deployment UUID rath
 
 | Marker | Resource |
 |---|---|
-| __COWRIE_SOFTWARE_UUID__ / __COWRIE_SOFTWARE_FACET_UUID__ | Installed Cowrie component and its SoftwareFacet. |
-| __POSTGRESQL_SOFTWARE_UUID__ / __POSTGRESQL_SOFTWARE_FACET_UUID__ | PostgreSQL component and its SoftwareFacet. |
-| __ONTOP_SOFTWARE_UUID__ / __ONTOP_SOFTWARE_FACET_UUID__ | Ontop component and its SoftwareFacet. |
+| __COWRIE_SOFTWARE_UUID__ | Installed Cowrie component. |
+| __POSTGRESQL_SOFTWARE_UUID__ | PostgreSQL component. |
+| __ONTOP_SOFTWARE_UUID__ | Ontop component. |
 | __PRESENTED_ENVIRONMENT_UUID__ | Presented environment/persona. |
+
+SoftwareFacet descriptors are inline blank nodes in facts.ttl and require no UUID markers.
 
 These identities survive a SQL source lifecycle change within the same deployment. Their canonical names are explicit in identity.py; the script only computes UUIDs and substitutes markers. The RDF statements and literal values remain manually maintained in facts.ttl. Keep component versions aligned with their Dockerfiles/image tags and the persona name aligned with config/cowrie.cfg. PostgreSQL's declared version is its configured major series, not an asserted minor build.
 
@@ -130,7 +132,7 @@ The installation IRI is:
 
     https://PUBLIC_HOST/data/deployments/DEPLOYMENT_UUID
 
-Named resources use /datasets/{uuid}, /records/{uuid}, /observations/{uuid}, /sessions/{uuid}, /objects/{uuid}, /facets/{uuid}, /artifacts/{uuid}, /hashes/{uuid}, /results/{uuid}, /software/{uuid}, or /environments/{uuid}. UUIDv8 uses SHA-256(namespace UUID bytes + canonical UTF-8 name), retains the first 16 bytes, and sets version 8 and RFC variant bits, following RFC 9562 Appendix B.2.
+Named resources use /datasets/{uuid}, /records/{uuid}, /observations/{uuid}, /sessions/{uuid}, /objects/{uuid}, /artifacts/{uuid}, /hashes/{uuid}, /results/{uuid}, /software/{uuid}, or /environments/{uuid}. UUIDv8 uses SHA-256(namespace UUID bytes + canonical UTF-8 name), retains the first 16 bytes, and sets version 8 and RFC variant bits, following RFC 9562 Appendix B.2.
 
 The calculation is written directly in the SELECT expressions inside mapping.ttl. No SQL helper function is installed. The original source names remain:
 
@@ -156,6 +158,10 @@ Session state observations expose available start/end times, separate records, a
 Additional session reports expose available source-address context, stored protocol labels, client banners and safely decoded terminal dimensions. Stored protocol labels can contain historical defaults. Fingerprints and captured files/recordings remain separate descriptions, with UCO facets for their known characteristics. Country and ASN cache results use independent identities and cache-write time; PROV-O links their SQL-derived descriptions to their source records without inventing lookup activities or original providers.
 
 Input true identifies command submission under the current producers, not successful execution. False/NULL input rows remain generic event observations without command text or an interpreted outcome. Campaign data is excluded from semantic publication until the analytical vocabulary is stabilized. See the coverage guide for all remaining gaps.
+
+Internal UCO facets are blank nodes. SQL maps use matching `rr:column` maps with `rr:termType rr:BlankNode` on subjects and objects. The canonical `*_facet_name` values include the persistent source namespace; no facet UUID/hash expressions are evaluated. Column maps avoid the template-hashing path that can require pgcrypto when Ontop 5.5.0 combines heterogeneous blank-node results. These labels are local implementation details, not portable identifiers. Keep a complete characteristic traversal inside one source request or SERVICE block. Existing example queries use property paths and continue to return principal resources or values.
+
+The former /facets/{uuid} IRIs are retired from publication. This includes network, address, recording/file, content, URL, autonomous-system and software facets. Reacquire their descriptions through the unchanged parent resource IRI; queries that address an old facet IRI directly must change. Independently cited facets can retain IRIs under the ontology's provisional identity policy, but the current mappings have none. Facet classes and core:hasFacet are retained. UCO 1.5.0's original validation shapes require facet IRIs; no SHACL validation is implemented or executed in this iteration.
 
 The PostgreSQL-specific UUID expressions may be treated as black-box logical tables by Ontop. The explicit metadata-retrieval property allows read-only probes for column types. Optimizer pushdown may be limited; production-scale performance still requires measurement. No new indexes are installed.
 
@@ -184,7 +190,7 @@ On a fresh checkout, install the two development requirements and run dependency
 
 The fixture runs the production renderer with fixed synthetic identifiers and the actual versioned templates. It does not construct mapping rules or alter production files. Its JDBC properties are written explicitly in tests/ontop.properties. The isolated Nginx serves HTTPS on 127.0.0.1:18443 with the honey.test Host header and a self-signed certificate; only the synthetic test client disables certificate verification.
 
-Tests exercise unchanged templates, repeatable rendering, invalid/unfilled inputs, the template SQL against the RFC UUID vector and an independent Python calculation, read-only privileges, null/empty fields, traceability, current-state identity, imported outcome individuals without repeated facts, and superclass inference from the ontology. The fixture uses the production schema with synthetic data for the eight published tables, excluded sensor/campaign rows and an unrelated table that the reader cannot access. Extended checks cover conservative input, typed file hashes, partial recordings/fingerprints, terminal truncation, address/GeoIP joins, curated infrastructure metadata, and exclusion of sensor/campaign SQL data, including denied reader access to both tables.
+Tests exercise unchanged templates, repeatable rendering, invalid/unfilled inputs, the template SQL against the RFC UUID vector and an independent Python calculation, read-only privileges, null/empty fields, traceability, current-state identity, imported outcome individuals without repeated facts, and superclass inference from the ontology. The fixture uses the production schema with synthetic data for the eight published tables, excluded sensor/campaign rows and an unrelated table that the reader cannot access. Extended checks cover conservative input, typed file hashes, partial recordings/fingerprints, terminal truncation, address/GeoIP joins, curated infrastructure metadata, blank-node facet links and Turtle export, and exclusion of sensor/campaign SQL data, including denied reader access to both tables.
 
 Stop and remove the synthetic fixture when finished:
 

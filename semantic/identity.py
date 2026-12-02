@@ -13,11 +13,8 @@ import uuid
 # Installation-level identities remain independent of the SQL source lifecycle.
 INFRASTRUCTURE_NAMES = {
     "COWRIE_SOFTWARE_UUID": "software:installed-cowrie-v1",
-    "COWRIE_SOFTWARE_FACET_UUID": "facet:installed-cowrie-software-v1",
     "POSTGRESQL_SOFTWARE_UUID": "software:installed-postgresql-v1",
-    "POSTGRESQL_SOFTWARE_FACET_UUID": "facet:installed-postgresql-software-v1",
     "ONTOP_SOFTWARE_UUID": "software:installed-ontop-v1",
-    "ONTOP_SOFTWARE_FACET_UUID": "facet:installed-ontop-software-v1",
     "PRESENTED_ENVIRONMENT_UUID": "environment:presented-v1",
 }
 

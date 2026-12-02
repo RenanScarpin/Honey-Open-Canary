@@ -17,6 +17,9 @@
 # Keep the canonical name encodings stable. Semantic changes require a new observation rule.
 # UUIDv8 uses the first 128 SHA-256 bits, with the RFC version and variant bits set.
 # These logical tables are SELECT queries, not database views or installed functions.
+# Internal facets use source-scoped blank-node columns shared by their subject/object maps.
+# Column-valued blank nodes avoid Ontop template hashing that can require pgcrypto.
+# Their labels are not public identifiers; traverse facets within the same source request.
 
 map:authRecord
     a rr:TriplesMap ;
@@ -185,14 +188,14 @@ map:networkConnection
         rr:class observable:NetworkConnection
     ] ;
     rr:predicateObjectMap [
-        rr:predicate core:hasFacet ; rr:objectMap [ rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/facets/{connection_facet_uuid}" ]
+        rr:predicate core:hasFacet ; rr:objectMap [ rr:column "connection_facet_name" ; rr:termType rr:BlankNode ]
     ] .
 
 map:networkConnectionFacet
     a rr:TriplesMap ;
     rr:logicalTable map:extensionSessionNetworkSQL ;
     rr:subjectMap [
-        rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/facets/{connection_facet_uuid}" ;
+        rr:column "connection_facet_name" ; rr:termType rr:BlankNode ;
         rr:class observable:NetworkConnectionFacet
     ] ;
     rr:predicateObjectMap [
@@ -208,14 +211,14 @@ map:ipAddressFromSessions
     rr:predicateObjectMap [
         rr:predicate rdf:type ; rr:objectMap [ rr:column "address_class" ; rr:termType rr:IRI ]
     ], [
-        rr:predicate core:hasFacet ; rr:objectMap [ rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/facets/{address_facet_uuid}" ]
+        rr:predicate core:hasFacet ; rr:objectMap [ rr:column "address_facet_name" ; rr:termType rr:BlankNode ]
     ] .
 
 map:ipAddressFacetFromSessions
     a rr:TriplesMap ;
     rr:logicalTable map:extensionSessionNetworkSQL ;
     rr:subjectMap [
-        rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/facets/{address_facet_uuid}"
+        rr:column "address_facet_name" ; rr:termType rr:BlankNode
     ] ;
     rr:predicateObjectMap [
         rr:predicate rdf:type ; rr:objectMap [ rr:column "address_facet_class" ; rr:termType rr:IRI ]
@@ -335,14 +338,14 @@ map:terminalRecordingArtifact
         rr:class evidence:TerminalRecording, evidence:CapturedFile
     ] ;
     rr:predicateObjectMap [
-        rr:predicate core:hasFacet ; rr:objectMap [ rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/facets/{file_facet_uuid}" ]
+        rr:predicate core:hasFacet ; rr:objectMap [ rr:column "file_facet_name" ; rr:termType rr:BlankNode ]
     ] .
 
 map:terminalRecordingFileFacet
     a rr:TriplesMap ;
     rr:logicalTable map:extensionTerminalRecordingsSQL ;
     rr:subjectMap [
-        rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/facets/{file_facet_uuid}" ;
+        rr:column "file_facet_name" ; rr:termType rr:BlankNode ;
         rr:class observable:FileFacet
     ] ;
     rr:predicateObjectMap [
@@ -405,16 +408,16 @@ map:capturedFile
         rr:class evidence:CapturedFile
     ] ;
     rr:predicateObjectMap [
-        rr:predicate core:hasFacet ; rr:objectMap [ rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/facets/{file_facet_uuid}" ]
+        rr:predicate core:hasFacet ; rr:objectMap [ rr:column "file_facet_name" ; rr:termType rr:BlankNode ]
     ], [
-        rr:predicate core:hasFacet ; rr:objectMap [ rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/facets/{content_facet_uuid}" ]
+        rr:predicate core:hasFacet ; rr:objectMap [ rr:column "content_facet_name" ; rr:termType rr:BlankNode ]
     ] .
 
 map:capturedFileFacet
     a rr:TriplesMap ;
     rr:logicalTable map:extensionDownloadsSQL ;
     rr:subjectMap [
-        rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/facets/{file_facet_uuid}" ;
+        rr:column "file_facet_name" ; rr:termType rr:BlankNode ;
         rr:class observable:FileFacet
     ] ;
     rr:predicateObjectMap [
@@ -425,7 +428,7 @@ map:capturedContentFacet
     a rr:TriplesMap ;
     rr:logicalTable map:extensionDownloadsSQL ;
     rr:subjectMap [
-        rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/facets/{content_facet_uuid}" ;
+        rr:column "content_facet_name" ; rr:termType rr:BlankNode ;
         rr:class observable:ContentDataFacet
     ] ;
     rr:predicateObjectMap [
@@ -453,14 +456,14 @@ map:requestedURL
         rr:class observable:URL
     ] ;
     rr:predicateObjectMap [
-        rr:predicate core:hasFacet ; rr:objectMap [ rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/facets/{url_facet_uuid}" ]
+        rr:predicate core:hasFacet ; rr:objectMap [ rr:column "url_facet_name" ; rr:termType rr:BlankNode ]
     ] .
 
 map:requestedURLFacet
     a rr:TriplesMap ;
     rr:logicalTable map:extensionDownloadsSQL ;
     rr:subjectMap [
-        rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/facets/{url_facet_uuid}" ;
+        rr:column "url_facet_name" ; rr:termType rr:BlankNode ;
         rr:class observable:URLFacet
     ] ;
     rr:predicateObjectMap [
@@ -529,14 +532,14 @@ map:ipAddressFromGeoCache
     rr:predicateObjectMap [
         rr:predicate rdf:type ; rr:objectMap [ rr:column "address_class" ; rr:termType rr:IRI ]
     ], [
-        rr:predicate core:hasFacet ; rr:objectMap [ rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/facets/{address_facet_uuid}" ]
+        rr:predicate core:hasFacet ; rr:objectMap [ rr:column "address_facet_name" ; rr:termType rr:BlankNode ]
     ] .
 
 map:ipAddressFacetFromGeoCache
     a rr:TriplesMap ;
     rr:logicalTable map:extensionGeoCacheSQL ;
     rr:subjectMap [
-        rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/facets/{address_facet_uuid}"
+        rr:column "address_facet_name" ; rr:termType rr:BlankNode
     ] ;
     rr:predicateObjectMap [
         rr:predicate rdf:type ; rr:objectMap [ rr:column "address_facet_class" ; rr:termType rr:IRI ]
@@ -552,14 +555,14 @@ map:autonomousSystem
         rr:class observable:AutonomousSystem
     ] ;
     rr:predicateObjectMap [
-        rr:predicate core:hasFacet ; rr:objectMap [ rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/facets/{autonomous_system_facet_uuid}" ]
+        rr:predicate core:hasFacet ; rr:objectMap [ rr:column "autonomous_system_facet_name" ; rr:termType rr:BlankNode ]
     ] .
 
 map:autonomousSystemFacet
     a rr:TriplesMap ;
     rr:logicalTable map:extensionGeoCacheSQL ;
     rr:subjectMap [
-        rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/facets/{autonomous_system_facet_uuid}" ;
+        rr:column "autonomous_system_facet_name" ; rr:termType rr:BlankNode ;
         rr:class observable:AutonomousSystemFacet
     ] ;
     rr:predicateObjectMap [
@@ -725,9 +728,9 @@ WITH source_values AS (
         'observation:session-network-v1:public.sessions:id:bpchar:' || s.id::text AS observation_name,
         'session-v1:public.sessions:id:bpchar:' || s.id::text AS session_name,
         CASE WHEN pg_input_is_valid(s.ip, 'inet') AND position('/' in s.ip) = 0 THEN 'connection-v1:public.sessions:id:bpchar:' || s.id::text END AS connection_name,
-        CASE WHEN pg_input_is_valid(s.ip, 'inet') AND position('/' in s.ip) = 0 THEN 'connection-facet-v1:public.sessions:id:bpchar:' || s.id::text END AS connection_facet_name,
+        CASE WHEN pg_input_is_valid(s.ip, 'inet') AND position('/' in s.ip) = 0 THEN '__SOURCE_NAMESPACE_UUID__:connection-facet-v1:public.sessions:id:bpchar:' || s.id::text END AS connection_facet_name,
         CASE WHEN pg_input_is_valid(s.ip, 'inet') AND position('/' in s.ip) = 0 THEN 'ip-address-v1:literal:text:' || s.ip END AS address_name,
-        CASE WHEN pg_input_is_valid(s.ip, 'inet') AND position('/' in s.ip) = 0 THEN 'ip-address-facet-v1:literal:text:' || s.ip END AS address_facet_name
+        CASE WHEN pg_input_is_valid(s.ip, 'inet') AND position('/' in s.ip) = 0 THEN '__SOURCE_NAMESPACE_UUID__:ip-address-facet-v1:literal:text:' || s.ip END AS address_facet_name
     FROM public.sessions s
 ), hashes AS (
     SELECT source_values.*,
@@ -740,11 +743,7 @@ WITH source_values AS (
         encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
             convert_to(connection_name, 'UTF8')), 'hex') AS connection_hash,
         encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
-            convert_to(connection_facet_name, 'UTF8')), 'hex') AS connection_facet_hash,
-        encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
-            convert_to(address_name, 'UTF8')), 'hex') AS address_hash,
-        encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
-            convert_to(address_facet_name, 'UTF8')), 'hex') AS address_facet_hash
+            convert_to(address_name, 'UTF8')), 'hex') AS address_hash
     FROM source_values
 )
 SELECT hashes.*,
@@ -764,18 +763,10 @@ SELECT hashes.*,
      substr(connection_hash, 14, 3) || '-' ||
      substr('89ab', ((('x' || substr(connection_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
      substr(connection_hash, 18, 3) || '-' || substr(connection_hash, 21, 12)) AS connection_uuid,
-    (substr(connection_facet_hash, 1, 8) || '-' || substr(connection_facet_hash, 9, 4) || '-8' ||
-     substr(connection_facet_hash, 14, 3) || '-' ||
-     substr('89ab', ((('x' || substr(connection_facet_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
-     substr(connection_facet_hash, 18, 3) || '-' || substr(connection_facet_hash, 21, 12)) AS connection_facet_uuid,
     (substr(address_hash, 1, 8) || '-' || substr(address_hash, 9, 4) || '-8' ||
      substr(address_hash, 14, 3) || '-' ||
      substr('89ab', ((('x' || substr(address_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
-     substr(address_hash, 18, 3) || '-' || substr(address_hash, 21, 12)) AS address_uuid,
-    (substr(address_facet_hash, 1, 8) || '-' || substr(address_facet_hash, 9, 4) || '-8' ||
-     substr(address_facet_hash, 14, 3) || '-' ||
-     substr('89ab', ((('x' || substr(address_facet_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
-     substr(address_facet_hash, 18, 3) || '-' || substr(address_facet_hash, 21, 12)) AS address_facet_uuid
+     substr(address_hash, 18, 3) || '-' || substr(address_hash, 21, 12)) AS address_uuid
 FROM hashes
 """ .
 
@@ -882,7 +873,7 @@ WITH source_values AS (
         'observation:terminal-recording-v1:public.ttylog:id:int4:' || t.id::text AS observation_name,
         'session-v1:public.sessions:id:bpchar:' || t.session::text AS session_name,
         CASE WHEN t.ttylog IS NOT NULL AND t.ttylog <> '' THEN 'terminal-recording-v1:public.ttylog:id:int4:' || t.id::text END AS artifact_name,
-        CASE WHEN t.ttylog IS NOT NULL AND t.ttylog <> '' THEN 'terminal-recording-file-facet-v1:public.ttylog:id:int4:' || t.id::text END AS file_facet_name
+        CASE WHEN t.ttylog IS NOT NULL AND t.ttylog <> '' THEN '__SOURCE_NAMESPACE_UUID__:terminal-recording-file-facet-v1:public.ttylog:id:int4:' || t.id::text END AS file_facet_name
     FROM public.ttylog t
 ), hashes AS (
     SELECT source_values.*,
@@ -893,9 +884,7 @@ WITH source_values AS (
         encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
             convert_to(session_name, 'UTF8')), 'hex') AS session_hash,
         encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
-            convert_to(artifact_name, 'UTF8')), 'hex') AS artifact_hash,
-        encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
-            convert_to(file_facet_name, 'UTF8')), 'hex') AS file_facet_hash
+            convert_to(artifact_name, 'UTF8')), 'hex') AS artifact_hash
     FROM source_values
 )
 SELECT hashes.*,
@@ -914,11 +903,7 @@ SELECT hashes.*,
     (substr(artifact_hash, 1, 8) || '-' || substr(artifact_hash, 9, 4) || '-8' ||
      substr(artifact_hash, 14, 3) || '-' ||
      substr('89ab', ((('x' || substr(artifact_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
-     substr(artifact_hash, 18, 3) || '-' || substr(artifact_hash, 21, 12)) AS artifact_uuid,
-    (substr(file_facet_hash, 1, 8) || '-' || substr(file_facet_hash, 9, 4) || '-8' ||
-     substr(file_facet_hash, 14, 3) || '-' ||
-     substr('89ab', ((('x' || substr(file_facet_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
-     substr(file_facet_hash, 18, 3) || '-' || substr(file_facet_hash, 21, 12)) AS file_facet_uuid
+     substr(artifact_hash, 18, 3) || '-' || substr(artifact_hash, 21, 12)) AS artifact_uuid
 FROM hashes
 """ .
 
@@ -942,11 +927,11 @@ WITH source_values AS (
         'observation:file-report-v1:public.downloads:id:int4:' || d.id::text AS observation_name,
         'session-v1:public.sessions:id:bpchar:' || d.session::text AS session_name,
         CASE WHEN d.outfile IS NOT NULL AND d.outfile <> '' THEN 'captured-file-v1:public.downloads:id:int4:' || d.id::text END AS artifact_name,
-        CASE WHEN d.outfile IS NOT NULL AND d.outfile <> '' THEN 'captured-file-facet-v1:public.downloads:id:int4:' || d.id::text END AS file_facet_name,
-        CASE WHEN d.outfile IS NOT NULL AND d.outfile <> '' AND d.shasum ~ '^[0-9A-Fa-f]{64}$' THEN 'captured-content-facet-v1:public.downloads:id:int4:' || d.id::text END AS content_facet_name,
+        CASE WHEN d.outfile IS NOT NULL AND d.outfile <> '' THEN '__SOURCE_NAMESPACE_UUID__:captured-file-facet-v1:public.downloads:id:int4:' || d.id::text END AS file_facet_name,
+        CASE WHEN d.outfile IS NOT NULL AND d.outfile <> '' AND d.shasum ~ '^[0-9A-Fa-f]{64}$' THEN '__SOURCE_NAMESPACE_UUID__:captured-content-facet-v1:public.downloads:id:int4:' || d.id::text END AS content_facet_name,
         CASE WHEN d.outfile IS NOT NULL AND d.outfile <> '' AND d.shasum ~ '^[0-9A-Fa-f]{64}$' THEN 'captured-content-hash-v1:public.downloads:id:int4:' || d.id::text END AS hash_name,
         CASE WHEN d.url IS NOT NULL AND d.url <> '' THEN 'requested-url-v1:public.downloads:id:int4:' || d.id::text END AS url_name,
-        CASE WHEN d.url IS NOT NULL AND d.url <> '' THEN 'requested-url-facet-v1:public.downloads:id:int4:' || d.id::text END AS url_facet_name
+        CASE WHEN d.url IS NOT NULL AND d.url <> '' THEN '__SOURCE_NAMESPACE_UUID__:requested-url-facet-v1:public.downloads:id:int4:' || d.id::text END AS url_facet_name
     FROM public.downloads d
 ), hashes AS (
     SELECT source_values.*,
@@ -959,15 +944,9 @@ WITH source_values AS (
         encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
             convert_to(artifact_name, 'UTF8')), 'hex') AS artifact_hash,
         encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
-            convert_to(file_facet_name, 'UTF8')), 'hex') AS file_facet_hash,
-        encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
-            convert_to(content_facet_name, 'UTF8')), 'hex') AS content_facet_hash,
-        encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
             convert_to(hash_name, 'UTF8')), 'hex') AS hash_hash,
         encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
-            convert_to(url_name, 'UTF8')), 'hex') AS url_hash,
-        encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
-            convert_to(url_facet_name, 'UTF8')), 'hex') AS url_facet_hash
+            convert_to(url_name, 'UTF8')), 'hex') AS url_hash
     FROM source_values
 )
 SELECT hashes.*,
@@ -987,14 +966,6 @@ SELECT hashes.*,
      substr(artifact_hash, 14, 3) || '-' ||
      substr('89ab', ((('x' || substr(artifact_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
      substr(artifact_hash, 18, 3) || '-' || substr(artifact_hash, 21, 12)) AS artifact_uuid,
-    (substr(file_facet_hash, 1, 8) || '-' || substr(file_facet_hash, 9, 4) || '-8' ||
-     substr(file_facet_hash, 14, 3) || '-' ||
-     substr('89ab', ((('x' || substr(file_facet_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
-     substr(file_facet_hash, 18, 3) || '-' || substr(file_facet_hash, 21, 12)) AS file_facet_uuid,
-    (substr(content_facet_hash, 1, 8) || '-' || substr(content_facet_hash, 9, 4) || '-8' ||
-     substr(content_facet_hash, 14, 3) || '-' ||
-     substr('89ab', ((('x' || substr(content_facet_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
-     substr(content_facet_hash, 18, 3) || '-' || substr(content_facet_hash, 21, 12)) AS content_facet_uuid,
     (substr(hash_hash, 1, 8) || '-' || substr(hash_hash, 9, 4) || '-8' ||
      substr(hash_hash, 14, 3) || '-' ||
      substr('89ab', ((('x' || substr(hash_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
@@ -1002,11 +973,7 @@ SELECT hashes.*,
     (substr(url_hash, 1, 8) || '-' || substr(url_hash, 9, 4) || '-8' ||
      substr(url_hash, 14, 3) || '-' ||
      substr('89ab', ((('x' || substr(url_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
-     substr(url_hash, 18, 3) || '-' || substr(url_hash, 21, 12)) AS url_uuid,
-    (substr(url_facet_hash, 1, 8) || '-' || substr(url_facet_hash, 9, 4) || '-8' ||
-     substr(url_facet_hash, 14, 3) || '-' ||
-     substr('89ab', ((('x' || substr(url_facet_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
-     substr(url_facet_hash, 18, 3) || '-' || substr(url_facet_hash, 21, 12)) AS url_facet_uuid
+     substr(url_hash, 18, 3) || '-' || substr(url_hash, 21, 12)) AS url_uuid
 FROM hashes
 """ .
 
@@ -1027,9 +994,9 @@ WITH source_values AS (
         CASE WHEN NULLIF(g.country_iso::text, '') IS NOT NULL OR NULLIF(g.country_name, '') IS NOT NULL THEN 'enrichment:country-current-v1:public.ip_geo_cache:ip:varchar:' || g.ip END AS country_result_name,
         CASE WHEN g.asn IS NOT NULL OR NULLIF(g.asn_org, '') IS NOT NULL THEN 'enrichment:asn-current-v1:public.ip_geo_cache:ip:varchar:' || g.ip END AS asn_result_name,
         CASE WHEN pg_input_is_valid(g.ip, 'inet') AND position('/' in g.ip) = 0 THEN 'ip-address-v1:literal:text:' || g.ip END AS address_name,
-        CASE WHEN pg_input_is_valid(g.ip, 'inet') AND position('/' in g.ip) = 0 THEN 'ip-address-facet-v1:literal:text:' || g.ip END AS address_facet_name,
+        CASE WHEN pg_input_is_valid(g.ip, 'inet') AND position('/' in g.ip) = 0 THEN '__SOURCE_NAMESPACE_UUID__:ip-address-facet-v1:literal:text:' || g.ip END AS address_facet_name,
         CASE WHEN g.asn >= 0 THEN 'autonomous-system-v1:public.ip_geo_cache:ip:varchar:' || octet_length(convert_to(g.ip, 'UTF8'))::text || ':' || g.ip || ':asn:int4:' || g.asn::text END AS autonomous_system_name,
-        CASE WHEN g.asn >= 0 THEN 'autonomous-system-facet-v1:public.ip_geo_cache:ip:varchar:' || octet_length(convert_to(g.ip, 'UTF8'))::text || ':' || g.ip || ':asn:int4:' || g.asn::text END AS autonomous_system_facet_name
+        CASE WHEN g.asn >= 0 THEN '__SOURCE_NAMESPACE_UUID__:autonomous-system-facet-v1:public.ip_geo_cache:ip:varchar:' || octet_length(convert_to(g.ip, 'UTF8'))::text || ':' || g.ip || ':asn:int4:' || g.asn::text END AS autonomous_system_facet_name
     FROM public.ip_geo_cache g
 ), hashes AS (
     SELECT source_values.*,
@@ -1042,11 +1009,7 @@ WITH source_values AS (
         encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
             convert_to(address_name, 'UTF8')), 'hex') AS address_hash,
         encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
-            convert_to(address_facet_name, 'UTF8')), 'hex') AS address_facet_hash,
-        encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
-            convert_to(autonomous_system_name, 'UTF8')), 'hex') AS autonomous_system_hash,
-        encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
-            convert_to(autonomous_system_facet_name, 'UTF8')), 'hex') AS autonomous_system_facet_hash
+            convert_to(autonomous_system_name, 'UTF8')), 'hex') AS autonomous_system_hash
     FROM source_values
 )
 SELECT hashes.*,
@@ -1066,18 +1029,10 @@ SELECT hashes.*,
      substr(address_hash, 14, 3) || '-' ||
      substr('89ab', ((('x' || substr(address_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
      substr(address_hash, 18, 3) || '-' || substr(address_hash, 21, 12)) AS address_uuid,
-    (substr(address_facet_hash, 1, 8) || '-' || substr(address_facet_hash, 9, 4) || '-8' ||
-     substr(address_facet_hash, 14, 3) || '-' ||
-     substr('89ab', ((('x' || substr(address_facet_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
-     substr(address_facet_hash, 18, 3) || '-' || substr(address_facet_hash, 21, 12)) AS address_facet_uuid,
     (substr(autonomous_system_hash, 1, 8) || '-' || substr(autonomous_system_hash, 9, 4) || '-8' ||
      substr(autonomous_system_hash, 14, 3) || '-' ||
      substr('89ab', ((('x' || substr(autonomous_system_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
-     substr(autonomous_system_hash, 18, 3) || '-' || substr(autonomous_system_hash, 21, 12)) AS autonomous_system_uuid,
-    (substr(autonomous_system_facet_hash, 1, 8) || '-' || substr(autonomous_system_facet_hash, 9, 4) || '-8' ||
-     substr(autonomous_system_facet_hash, 14, 3) || '-' ||
-     substr('89ab', ((('x' || substr(autonomous_system_facet_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
-     substr(autonomous_system_facet_hash, 18, 3) || '-' || substr(autonomous_system_facet_hash, 21, 12)) AS autonomous_system_facet_uuid
+     substr(autonomous_system_hash, 18, 3) || '-' || substr(autonomous_system_hash, 21, 12)) AS autonomous_system_uuid
 FROM hashes
 """ .
 

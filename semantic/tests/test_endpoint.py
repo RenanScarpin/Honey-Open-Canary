@@ -10,7 +10,7 @@ import unittest
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
-from rdflib import Graph, Namespace
+from rdflib import BNode, Graph, Namespace, URIRef
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from check_config import EVIDENCE
@@ -337,6 +337,37 @@ class EndpointIntegration(unittest.TestCase):
                 query = (SEMANTIC / "queries" / name).read_text()
                 rows = json.loads(sparql(query))["results"]["bindings"]
                 self.assertEqual(len(rows), expected)
+
+    def test_internal_facets_are_blank_nodes_and_keep_complete_paths(self):
+        rows = bindings("SELECT DISTINCT ?owner ?facet ?class WHERE { ?owner core:hasFacet ?facet . ?facet a ?class }")
+        self.assertTrue(rows)
+        self.assertTrue(all(row["owner"]["type"] == "uri" for row in rows))
+        self.assertTrue(all(row["facet"]["type"] == "bnode" for row in rows))
+        self.assertTrue({
+            "SoftwareFacet", "NetworkConnectionFacet", "IPv4AddressFacet", "IPv6AddressFacet",
+            "FileFacet", "ContentDataFacet", "URLFacet", "AutonomousSystemFacet",
+        }.issubset({row["class"]["value"].rsplit("/", 1)[-1] for row in rows}))
+        self.assertFalse(ask('ASK { ?s ?p ?o . FILTER(isIRI(?s) && CONTAINS(STR(?s), "/facets/")) }'))
+        self.assertFalse(ask('ASK { ?s ?p ?o . FILTER(isIRI(?o) && CONTAINS(STR(?o), "/facets/")) }'))
+        self.assertEqual(len(bindings('''SELECT ?facet WHERE {
+            ?address core:hasFacet ?facet . ?facet observable:addressValue "203.0.113.10"
+        }''')), 1)
+        self.assertEqual(bindings('''SELECT ?facet WHERE {
+            ?owner core:hasFacet ?facet
+        } GROUP BY ?facet HAVING(COUNT(DISTINCT ?owner) > 1)'''), [])
+
+    def test_construct_exports_facet_description_from_artifact_iri(self):
+        artifact = resource("artifacts", "captured-file-v1:public.downloads:id:int4:1")
+        query = PREFIXES + f'''CONSTRUCT {{ <{artifact}> core:hasFacet ?facet . ?facet ?p ?value }}
+            WHERE {{ <{artifact}> core:hasFacet ?facet . ?facet ?p ?value }}'''
+        graph = Graph().parse(data=sparql(query, accept="text/turtle"), format="turtle")
+        core = Namespace("https://ontology.unifiedcyberontology.org/uco/core/")
+        observable = Namespace("https://ontology.unifiedcyberontology.org/uco/observable/")
+        facets = list(graph.objects(URIRef(artifact), core.hasFacet))
+        self.assertEqual(len(facets), 2)
+        self.assertTrue(all(isinstance(facet, BNode) for facet in facets))
+        self.assertTrue(list(graph.objects(None, observable.filePath)))
+        self.assertTrue(list(graph.objects(None, observable.hash)))
 
 
 
