@@ -13,6 +13,7 @@ Cowrie listens on 2222/2223 (redirected from 22/23 via iptables). Sessions, logi
 ## Prerequisites
 
 - Linux VPS with a public IP and a domain pointed at it
+- Python 3 with pip and venv support
 - Docker and Docker Compose v2
 - Root / sudo access
 
@@ -24,6 +25,7 @@ Cowrie listens on 2222/2223 (redirected from 22/23 via iptables). Sessions, logi
 
 ```bash
 git clone <repo-url> ~/honey
+git clone https://github.com/OGabiruuu/honeypotOntology.git ~/honeypotOntology
 cd ~/honey
 ```
 
@@ -40,6 +42,14 @@ Open a new terminal and confirm login on the new port before continuing.
 
 ### 3. Configure .env
 
+If this is a new instalation, start generating the first 2 UUIDs necessary for the semantic stack indentify this deployment uniquely. Then, copy then at `.env` along it's other configurations:
+
+```bash
+python3 semantic/identity.py --new
+```
+
+Then, create the file:
+
 ```bash
 cp .env.example .env
 nano .env
@@ -54,16 +64,38 @@ POSTGRES_PASSWORD=strong-password-here
 
 TARGET_HOST=honey.example.com
 
+SEMANTIC_DEPLOYMENT_ID=generated-deployment-uuid
+SEMANTIC_SOURCE_NAMESPACE_UUID=generated-source-uuid
+SEMANTIC_DB_PASSWORD=strong-reader-password-here
+
 RECAPTCHA_SITE_KEY=
 RECAPTCHA_SECRET_KEY=
 ```
 
 Get reCAPTCHA keys at [google.com/recaptcha/admin](https://www.google.com/recaptcha/admin): add your domain, choose v3, and paste both keys. Leave blank to disable the gate.
 
-### 4. Start the stack
+### 4. Prepare semantic publication
 
 ```bash
-docker compose up -d
+python3 -m venv semantic/.venv
+semantic/.venv/bin/python -m pip install -r semantic/requirements.txt
+semantic/.venv/bin/python semantic/dependencies.py
+
+cp semantic/ontop.properties.example semantic/ontop.properties
+nano semantic/ontop.properties
+```
+
+Set `jdbc.password` at `semantic/ontop.properties` to the same value as `SEMANTIC_DB_PASSWORD`. Adjust the JDBC URL if you changed the database connection settings.
+
+The dependency script downloads UCO, PROV-O and their transitive imports for local loading. Keep `semantic/cache/` and the sibling ontology directory available.
+
+### 5. Start the stack
+
+```bash
+docker compose up -d --build cowrie
+docker compose --profile semantic-admin run --rm semantic-db-init
+docker compose up -d --build --wait ontop
+docker compose up -d --build
 ```
 
 | Service | Role |
@@ -76,15 +108,19 @@ docker compose up -d
 | `web` | Dashboard on localhost:8373 |
 | `nginx` | Routes 80/443 by domain |
 | `certbot` | Renews SSL every 12 hours |
+| `semantic-db-init` | Provisions the database reader for the SPARQL endpoint |
+| `semantic-render` | Renders mapping and metadata templates (runs once, exits) |
+| `ontop` | SPARQL endpoint on localhost:8380 |
 
-### 5. Obtain SSL certificate
+
+### 6. Obtain SSL certificate
 
 ```bash
 TARGET_HOST=honey.example.com CERTBOT_EMAIL=you@example.com ./scripts/init-letsencrypt.sh
 docker compose restart nginx
 ```
 
-### 6. Redirect ports 22 and 23 to Cowrie
+### 7. Redirect ports 22 and 23 to Cowrie
 
 ```bash
 sudo bash scripts/setup-port-redirect.sh
@@ -92,13 +128,23 @@ sudo apt-get install -y iptables-persistent
 sudo netfilter-persistent save
 ```
 
-### 7. Verify
+### 8. Verify
+
+Start attempting a login at your honeypot's fake shell:
 
 ```bash
 ssh root@your-server-ip    # should land in a fake shell
 ```
 
-Open `https://honey.example.com`.
+After this attempt, this query should return at least one **authentication observation** (hopefully, not many bots will be atacking you at this initialization and you'll be able to see the credentials used in your attempt):
+
+```bash
+curl 'https://honey.example.com/sparql' \
+  --data-urlencode 'query@semantic/queries/authentications.rq' \
+  -H 'Accept: application/sparql-results+json'
+```
+
+For dashboard visualization, open `https://honey.example.com`.
 
 ---
 
@@ -123,3 +169,6 @@ cargo run --release --bin honey-import -- /path/to/cowrie.json*
 - `.env` is gitignored. Never commit it.
 - Dashboard stats refresh every 5 minutes; wordlists every 6 hours.
 - `setup-port-redirect.sh` is idempotent, so you can run it again.
+- Back up the semantic UUIDs, `semantic/ontop.properties` and dependency cache.
+- `/sparql` is public and bypasses the dashboard reCAPTCHA.
+- For semantic configuration, maintenance and tests, see [semantic/README.md](semantic/README.md).
