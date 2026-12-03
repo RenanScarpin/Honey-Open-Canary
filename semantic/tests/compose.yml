@@ -1,4 +1,4 @@
-name: honey-semantic-test
+name: honey-open-canary-semantic-test
 services:
   db:
     image: postgres:17
@@ -31,7 +31,7 @@ services:
       context: ..
       dockerfile: Dockerfile.config
     environment:
-      TARGET_HOST: honey.test
+      TARGET_HOST: honey.test:${HONEY_SEMANTIC_TEST_HTTPS_PORT:-19443}
       SEMANTIC_DEPLOYMENT_ID: 5dc6ee46-12a8-421c-b901-1ae2d69aca1f
       SEMANTIC_SOURCE_NAMESPACE_UUID: 80cead13-5025-4ead-a92c-9665ff343342
     volumes:
@@ -52,8 +52,6 @@ services:
       - ./ontop.properties:/opt/ontop/config/ontop.properties:ro
       - ../../../honeypotOntology/ontology:/opt/ontop/ontology:ro
       - ../cache:/opt/ontop/cache:ro
-    ports:
-      - "127.0.0.1:18443:443"
     command:
       - --port=8380
       - --mapping=/opt/ontop/input/mapping.ttl
@@ -63,9 +61,9 @@ services:
       - --properties=/opt/ontop/config/ontop.properties
       - --disable-portal-page
     environment:
-      ONTOP_JAVA_ARGS: -Dserver.address=127.0.0.1
+      ONTOP_JAVA_ARGS: -Dserver.address=0.0.0.0
     healthcheck:
-      test: ["CMD", "wget", "-q", "-t1", "-O", "/dev/null", "http://127.0.0.1:8380/sparql?query=ASK%20%7B%7D"]
+      test: ["CMD", "wget", "-q", "-t1", "-O", "/dev/null", "--header=Accept: application/sparql-results+json", "http://127.0.0.1:8380/sparql?query=ASK%20%7B%7D"]
       interval: 2s
       timeout: 5s
       start_period: 30s
@@ -73,9 +71,15 @@ services:
   nginx:
     build:
       context: ../../nginx
-    network_mode: service:ontop
     environment:
-      TARGET_HOST: honey.test
+      TARGET_HOST: honey.test:${HONEY_SEMANTIC_TEST_HTTPS_PORT:-19443}
+      ONTOP_UPSTREAM: http://ontop:8380
+      RUST_UPSTREAM: http://web:8373
+    ports:
+      - "127.0.0.1:${HONEY_SEMANTIC_TEST_HTTP_PORT:-19080}:80"
+      - "127.0.0.1:${HONEY_SEMANTIC_TEST_HTTPS_PORT:-19443}:443"
+    volumes:
+      - ./acme:/var/www/certbot:ro
     depends_on:
       ontop:
         condition: service_healthy
@@ -85,15 +89,18 @@ services:
     build:
       context: ../..
     entrypoint: ["honey-web"]
-    network_mode: service:ontop
     environment:
-      BIND: 127.0.0.1:8373
-      TARGET_HOST: honey.test
+      BIND: 0.0.0.0:8373
+      TARGET_HOST: honey.test:${HONEY_SEMANTIC_TEST_HTTPS_PORT:-19443}
       SEMANTIC_DEPLOYMENT_ID: 5dc6ee46-12a8-421c-b901-1ae2d69aca1f
-      SEMANTIC_ONTOP_URL: http://127.0.0.1:8380/sparql
+      SEMANTIC_ONTOP_URL: http://ontop:8380/sparql
     depends_on:
       ontop:
         condition: service_healthy
+
+networks:
+  default:
+    driver: bridge
 
 volumes:
   rendered:

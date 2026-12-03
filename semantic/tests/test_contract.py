@@ -101,7 +101,7 @@ class PublicationContract(unittest.TestCase):
             output = Path(directory)
             write_fixture(output)
             args = [output / "mapping.ttl", output / "facts.ttl", output / "ontop.properties"]
-            validate_configuration(*args, target_host="honey.test")
+            validate_configuration(*args, target_host=HOST)
             mapping = args[0].read_text().replace(
                 "80cead1350254eada92c9665ff343342", "00000000000000000000000000000001"
             )

@@ -207,9 +207,25 @@ map:ipAddressFromSessions
         rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/objects/{address_uuid}"
     ] ;
     rr:predicateObjectMap [
-        rr:predicate rdf:type ; rr:objectMap [ rr:column "address_class" ; rr:termType rr:IRI ]
-    ], [
         rr:predicate core:hasFacet ; rr:objectMap [ rr:column "address_facet_name" ; rr:termType rr:BlankNode ]
+    ] .
+
+# Keep class IRIs constant: Ontop expands data-dependent classes at startup,
+# when a fresh deployment may not have captured any rows yet.
+map:ipv4AddressFromSessions
+    a rr:TriplesMap ;
+    rr:logicalTable map:extensionSessionNetworkSQL ;
+    rr:subjectMap [
+        rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/objects/{ipv4_uuid}" ;
+        rr:class observable:IPv4Address
+    ] .
+
+map:ipv6AddressFromSessions
+    a rr:TriplesMap ;
+    rr:logicalTable map:extensionSessionNetworkSQL ;
+    rr:subjectMap [
+        rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/objects/{ipv6_uuid}" ;
+        rr:class observable:IPv6Address
     ] .
 
 map:ipAddressFacetFromSessions
@@ -219,9 +235,23 @@ map:ipAddressFacetFromSessions
         rr:column "address_facet_name" ; rr:termType rr:BlankNode
     ] ;
     rr:predicateObjectMap [
-        rr:predicate rdf:type ; rr:objectMap [ rr:column "address_facet_class" ; rr:termType rr:IRI ]
-    ], [
         rr:predicate observable:addressValue ; rr:objectMap [ rr:column "address_value" ; rr:datatype xsd:string ]
+    ] .
+
+map:ipv4AddressFacetFromSessions
+    a rr:TriplesMap ;
+    rr:logicalTable map:extensionSessionNetworkSQL ;
+    rr:subjectMap [
+        rr:column "ipv4_facet_name" ; rr:termType rr:BlankNode ;
+        rr:class observable:IPv4AddressFacet
+    ] .
+
+map:ipv6AddressFacetFromSessions
+    a rr:TriplesMap ;
+    rr:logicalTable map:extensionSessionNetworkSQL ;
+    rr:subjectMap [
+        rr:column "ipv6_facet_name" ; rr:termType rr:BlankNode ;
+        rr:class observable:IPv6AddressFacet
     ] .
 
 map:sessionClientObservation
@@ -381,10 +411,6 @@ map:downloadObservation
     ], [
         rr:predicate evidence:observedAtTime ; rr:objectMap [ rr:column "observed_at" ; rr:datatype xsd:dateTime ]
     ], [
-        rr:predicate rdf:type ; rr:objectMap [ rr:column "capture_class" ; rr:termType rr:IRI ]
-    ], [
-        rr:predicate rdf:type ; rr:objectMap [ rr:column "transfer_class" ; rr:termType rr:IRI ]
-    ], [
         rr:predicate evidence:reportedCaptureSource ; rr:objectMap [ rr:column "reported_capture_source" ; rr:datatype xsd:string ]
     ], [
         rr:predicate evidence:captureMethod ; rr:objectMap [ rr:column "capture_method" ; rr:datatype xsd:string ]
@@ -396,6 +422,22 @@ map:downloadObservation
         rr:predicate evidence:hasSupportingArtifact ; rr:objectMap [ rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/artifacts/{artifact_uuid}" ]
     ], [
         rr:predicate evidence:requestedURL ; rr:objectMap [ rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/objects/{url_uuid}" ]
+    ] .
+
+map:fileCaptureObservation
+    a rr:TriplesMap ;
+    rr:logicalTable map:extensionDownloadsSQL ;
+    rr:subjectMap [
+        rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/observations/{capture_uuid}" ;
+        rr:class evidence:FileCaptureObservation
+    ] .
+
+map:fileTransferObservation
+    a rr:TriplesMap ;
+    rr:logicalTable map:extensionDownloadsSQL ;
+    rr:subjectMap [
+        rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/observations/{transfer_uuid}" ;
+        rr:class evidence:FileTransferObservation
     ] .
 
 map:capturedFile
@@ -499,11 +541,17 @@ map:inputObservation
     ], [
         rr:predicate evidence:observedAtTime ; rr:objectMap [ rr:column "observed_at" ; rr:datatype xsd:dateTime ]
     ], [
-        rr:predicate rdf:type ; rr:objectMap [ rr:column "observation_class" ; rr:termType rr:IRI ]
-    ], [
         rr:predicate evidence:reportedRealm ; rr:objectMap [ rr:column "reported_realm" ; rr:datatype xsd:string ]
     ], [
         rr:predicate evidence:commandText ; rr:objectMap [ rr:column "command_text" ; rr:datatype xsd:string ]
+    ] .
+
+map:commandSubmissionObservation
+    a rr:TriplesMap ;
+    rr:logicalTable map:extensionInputSQL ;
+    rr:subjectMap [
+        rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/observations/{submission_uuid}" ;
+        rr:class evidence:CommandSubmissionObservation
     ] .
 
 map:authSQL rr:sqlQuery """
@@ -621,8 +669,7 @@ WITH source_values AS (
         'locator-v1:public.sessions:id:bpchar:' || s.id::text AS locator,
         s.protocol AS protocol_name,
         s.ip AS address_value,
-        CASE WHEN pg_input_is_valid(s.ip, 'inet') AND position('/' in s.ip) = 0 THEN CASE family(s.ip::inet) WHEN 4 THEN 'https://ontology.unifiedcyberontology.org/uco/observable/IPv4Address' WHEN 6 THEN 'https://ontology.unifiedcyberontology.org/uco/observable/IPv6Address' END END AS address_class,
-        CASE WHEN pg_input_is_valid(s.ip, 'inet') AND position('/' in s.ip) = 0 THEN CASE family(s.ip::inet) WHEN 4 THEN 'https://ontology.unifiedcyberontology.org/uco/observable/IPv4AddressFacet' WHEN 6 THEN 'https://ontology.unifiedcyberontology.org/uco/observable/IPv6AddressFacet' END END AS address_facet_class,
+        CASE WHEN pg_input_is_valid(s.ip, 'inet') AND position('/' in s.ip) = 0 THEN family(s.ip::inet) END AS address_family,
         'record-v1:public.sessions:id:bpchar:' || s.id::text AS record_name,
         'observation:session-network-v1:public.sessions:id:bpchar:' || s.id::text AS observation_name,
         'session-v1:public.sessions:id:bpchar:' || s.id::text AS session_name,
@@ -644,7 +691,7 @@ WITH source_values AS (
         encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
             convert_to(address_name, 'UTF8')), 'hex') AS address_hash
     FROM source_values
-)
+), identities AS (
 SELECT hashes.*,
     (substr(record_hash, 1, 8) || '-' || substr(record_hash, 9, 4) || '-8' ||
      substr(record_hash, 14, 3) || '-' ||
@@ -667,6 +714,13 @@ SELECT hashes.*,
      substr('89ab', ((('x' || substr(address_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
      substr(address_hash, 18, 3) || '-' || substr(address_hash, 21, 12)) AS address_uuid
 FROM hashes
+)
+SELECT identities.*,
+    CASE WHEN address_family = 4 THEN address_uuid END AS ipv4_uuid,
+    CASE WHEN address_family = 6 THEN address_uuid END AS ipv6_uuid,
+    CASE WHEN address_family = 4 THEN address_facet_name END AS ipv4_facet_name,
+    CASE WHEN address_family = 6 THEN address_facet_name END AS ipv6_facet_name
+FROM identities
 """ .
 
 # Current per-session client attributes; no reconstructed attribute event time or truncated terminal dimensions.
@@ -816,8 +870,6 @@ WITH source_values AS (
         d.outfile AS file_path,
         d.shasum AS raw_shasum,
         d.source AS reported_capture_source,
-        CASE WHEN d.outfile IS NOT NULL AND d.outfile <> '' THEN 'https://example.org/honeypot/evidence/FileCaptureObservation' END AS capture_class,
-        CASE WHEN d.url IS NOT NULL AND d.url <> '' THEN 'https://example.org/honeypot/evidence/FileTransferObservation' END AS transfer_class,
         CASE WHEN d.source LIKE 'redir %' THEN 'redirection' WHEN d.source = 'stdin' THEN 'stdin' WHEN d.source LIKE 'scp %' THEN 'scp' WHEN d.source LIKE 'sftp %' THEN 'sftp' END AS capture_method,
         CASE WHEN d.source LIKE 'redir %' THEN NULLIF(substr(d.source, 7), '') WHEN d.source LIKE 'scp %' THEN NULLIF(substr(d.source, 5), '') END AS target_path,
         CASE WHEN d.outfile IS NOT NULL AND d.outfile <> '' AND d.shasum ~ '^[0-9A-Fa-f]{64}$' THEN d.shasum END AS hash_value,
@@ -847,7 +899,7 @@ WITH source_values AS (
         encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
             convert_to(url_name, 'UTF8')), 'hex') AS url_hash
     FROM source_values
-)
+), identities AS (
 SELECT hashes.*,
     (substr(record_hash, 1, 8) || '-' || substr(record_hash, 9, 4) || '-8' ||
      substr(record_hash, 14, 3) || '-' ||
@@ -874,6 +926,11 @@ SELECT hashes.*,
      substr('89ab', ((('x' || substr(url_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
      substr(url_hash, 18, 3) || '-' || substr(url_hash, 21, 12)) AS url_uuid
 FROM hashes
+)
+SELECT identities.*,
+    CASE WHEN file_path IS NOT NULL AND file_path <> '' THEN observation_uuid END AS capture_uuid,
+    CASE WHEN url_value IS NOT NULL AND url_value <> '' THEN observation_uuid END AS transfer_uuid
+FROM identities
 """ .
 
 # Conservative input contract: true proves submission under the inspected producers; false/NULL are generic reports. No execution outcome.
@@ -886,7 +943,6 @@ WITH source_values AS (
         i.input AS raw_input,
         i.success AS raw_success,
         CASE WHEN i.success IS TRUE THEN i.input END AS command_text,
-        CASE WHEN i.success IS TRUE THEN 'https://example.org/honeypot/evidence/CommandSubmissionObservation' ELSE 'https://example.org/honeypot/evidence/EventObservation' END AS observation_class,
         'record-v1:public.input:id:int4:' || i.id::text AS record_name,
         'observation:input-conservative-v1:public.input:id:int4:' || i.id::text AS observation_name,
         'session-v1:public.sessions:id:bpchar:' || i.session::text AS session_name
@@ -900,7 +956,7 @@ WITH source_values AS (
         encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
             convert_to(session_name, 'UTF8')), 'hex') AS session_hash
     FROM source_values
-)
+), identities AS (
 SELECT hashes.*,
     (substr(record_hash, 1, 8) || '-' || substr(record_hash, 9, 4) || '-8' ||
      substr(record_hash, 14, 3) || '-' ||
@@ -915,4 +971,8 @@ SELECT hashes.*,
      substr('89ab', ((('x' || substr(session_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
      substr(session_hash, 18, 3) || '-' || substr(session_hash, 21, 12)) AS session_uuid
 FROM hashes
+)
+SELECT identities.*,
+    CASE WHEN raw_success IS TRUE THEN observation_uuid END AS submission_uuid
+FROM identities
 """ .

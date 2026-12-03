@@ -46,16 +46,18 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: docker build --tag honey:ci .
+      - name: validate private Compose wiring and certificate commands
+        run: python3 -m unittest discover -s semantic/tests -p test_deployment.py -v
+      - run: docker build --tag honey-open-canary:ci .
       - name: binaries run in the runtime image
         run: |
           set -eu
           status=0
-          docker run --rm --entrypoint honey-import honey:ci || status=$?
+          docker run --rm --entrypoint honey-import honey-open-canary:ci || status=$?
           test "$status" -eq 2
       - name: runtime image contains only the retained application binaries
         run: |
-          docker run --rm --entrypoint sh honey:ci -ec '
+          docker run --rm --entrypoint sh honey-open-canary:ci -ec '
             test -x /usr/local/bin/honey-web
             test -x /usr/local/bin/honey-import
             for removed in honey-stats honey-wordlists honey-bloom stats-gen.sh wordlist-gen.sh; do

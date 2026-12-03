@@ -1,6 +1,7 @@
 """Render the synthetic fixture with the production marker-substitution helper."""
 
 from pathlib import Path
+import os
 import shutil
 import sys
 
@@ -9,7 +10,9 @@ SEMANTIC = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SEMANTIC))
 from identity import render_templates
 
-HOST = "honey.test"
+HTTPS_PORT = int(os.environ.get("HONEY_SEMANTIC_TEST_HTTPS_PORT", "19443"))
+HTTP_PORT = int(os.environ.get("HONEY_SEMANTIC_TEST_HTTP_PORT", "19080"))
+HOST = f"honey.test:{HTTPS_PORT}"
 DEPLOYMENT_ID = "5dc6ee46-12a8-421c-b901-1ae2d69aca1f"
 SOURCE_NAMESPACE = "80cead13-5025-4ead-a92c-9665ff343342"
 

@@ -1,8 +1,8 @@
 #!/bin/bash
 set -e
 
-# Host networking: without listen_addresses the server answers on every public interface.
-docker-entrypoint.sh postgres -c listen_addresses=127.0.0.1 &
+# Listen on the private Compose network; PostgreSQL has no published host port.
+docker-entrypoint.sh postgres -c "listen_addresses=*" &
 PG_PID=$!
 
 trap 'kill -TERM "$PG_PID"; wait "$PG_PID"; exit' TERM INT

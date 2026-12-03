@@ -37,9 +37,9 @@ Generate this fork's own identities once for its first installation/source:
 
     python3 semantic/identity.py --new
 
-Copy the printed SEMANTIC_DEPLOYMENT_ID and SEMANTIC_SOURCE_NAMESPACE_UUID values into the existing .env. Keep TARGET_HOST configured as the publication hostname. Persist and back up these values; startup must reuse them, including after the generated volume is recreated. The additional hexadecimal namespace and dataset UUID printed by the helper are derived values for inspection, not extra settings to maintain.
+Copy the printed SEMANTIC_DEPLOYMENT_ID and SEMANTIC_SOURCE_NAMESPACE_UUID values into the existing .env. Keep TARGET_HOST configured as the external publication hostname plus HTTPS port when clients use a nonstandard port. Persist and back up these values; startup must reuse them, including after the generated volume is recreated. The additional hexadecimal namespace and dataset UUID printed by the helper are derived values for inspection, not extra settings to maintain.
 
-This fork is a separate deployment from the original honey installation. Create its .env and ontop.properties from the templates, choose a distinct persistent publication hostname, and set new database and reader passwords for its own PostgreSQL instance/database. Do not inherit the original deployment's UUIDs, JDBC credentials, rendered mapping/facts, or data volumes. The fixed UUIDs, honey.test hostname and passwords in semantic/tests are synthetic test settings and must not become installation settings.
+This fork is a separate deployment from the original honey installation. Create its .env and ontop.properties from the templates, choose a distinct persistent publication authority, and set new database and reader passwords for its own PostgreSQL instance/database. Do not inherit the original deployment's UUIDs, JDBC credentials, rendered mapping/facts, or data volumes. The fixed UUIDs, honey.test hostname and passwords in semantic/tests are synthetic test settings and must not become installation settings.
 
 Preserve the publication domain too: changing TARGET_HOST changes complete instance IRIs despite unchanged UUIDs. Check it against the running endpoint before rerendering an existing installation; domain changes require an explicit publication migration.
 
@@ -51,7 +51,7 @@ The renderer fills these markers in memory without modifying either template:
 
 | Marker | Value |
 |---|---|
-| __PUBLIC_HOST__ | The publication host configured as TARGET_HOST, without a scheme or path. |
+| __PUBLIC_HOST__ | The publication hostname and optional HTTPS port configured as TARGET_HOST, without a scheme or path. |
 | __DEPLOYMENT_UUID__ | Persistent installation UUID. |
 | __SOURCE_NAMESPACE_UUID__ | Persistent source lifecycle UUID, with hyphens. |
 | __SOURCE_NAMESPACE_HEX__ | The same source UUID's 32 hexadecimal digits, without hyphens. |
@@ -73,7 +73,7 @@ These identities survive a SQL source lifecycle change within the same deploymen
 Cowrie 3.1.2 is still the installed capture component at this stage. Keep its software marker, canonical identity seed, configuration-checker expectation and facts aligned with the manifests. When OpenCanary is installed, update those capture-specific definitions together to describe the replacement; retain the fork's deployment identity and apply the documented source-lifecycle policy to the new source.
 
 
-Fill ontop.properties with the real JDBC host/port/database and reader password. It follows Java Properties escaping rules, including escaping literal backslashes. Keep this credential file outside version control.
+Fill ontop.properties with the fork database name and reader password. Within Compose, use JDBC host postgres and port 5432; these are container addresses, independent of published proxy ports. Preserve both JDBC read-only options. It follows Java Properties escaping rules, including escaping literal backslashes. Keep this credential file outside version control.
 
 The same configured identities fill the publication host, resource IRIs, namespace literals, SQL namespace bytes, and metadata links consistently. Rendering fails on missing identities, invalid UUIDs/hosts, unknown remaining markers, or an output path that would overwrite a source template. It never generates random identities as a fallback. R2RML column placeholders such as {record_uuid} remain intact for Ontop.
 
@@ -120,7 +120,7 @@ The role setup is an optional Compose profile. Normal endpoint startup has no de
     docker compose up -d --build ontop
     docker compose up -d --build nginx
 
-PostgreSQL remains on loopback. Ontop listens on 127.0.0.1:8380; Nginx exposes /sparql on the existing publication domain, without a reCAPTCHA requirement. Missing manual configuration files fail the bind mounts rather than being created as directories.
+PostgreSQL listens inside the private Compose network and has no published host port. Ontop listens on 0.0.0.0:8380 inside its container, also without a published port. Rust listens on 0.0.0.0:8373. Nginx reaches them as ontop:8380 and web:8373, using Docker DNS to refresh backend addresses after recreation. Only the configured proxy ports expose publication routes. Missing manual configuration files fail the bind mounts rather than being created as directories.
 
 After editing templates or identity settings, explicitly render and recreate the endpoint:
 
@@ -183,7 +183,7 @@ infrastructure.rq lists the curated software versions and presented environment;
 
 ## Resource descriptions
 
-honey-web serves only the /data/ resource-description routes. TARGET_HOST and SEMANTIC_DEPLOYMENT_ID are required and validated before the server binds; TARGET_HOST must match the publication domain. SEMANTIC_ONTOP_URL defaults to http://127.0.0.1:8380/sparql; an explicit value must be a valid HTTP(S) endpoint. BIND defaults to 127.0.0.1:8373. The server does not require dashboard files, reCAPTCHA settings, stats, wordlists, or a Cowrie log. It can start while Ontop is unavailable; requests then receive the backend errors described below. Paths outside /data/ return 404.
+honey-web serves only the /data/ resource-description routes. TARGET_HOST and SEMANTIC_DEPLOYMENT_ID are required and validated before the server binds; TARGET_HOST must match the publication domain. For standalone execution, SEMANTIC_ONTOP_URL defaults to http://127.0.0.1:8380/sparql and BIND defaults to 127.0.0.1:8373. Compose explicitly sets them to http://ontop:8380/sparql and 0.0.0.0:8373. An explicit endpoint value must be a valid HTTP(S) URL. The server does not require dashboard files, reCAPTCHA settings, stats, wordlists, or a Cowrie log. It can start while Ontop is unavailable; requests then receive the backend errors described below. Paths outside /data/ return 404.
 
 The four GET routes are:
 
@@ -209,7 +209,7 @@ curl -L 'https://YOUR_PUBLICATION_HOST/data/deployments/DEPLOYMENT_UUID/software
   -H 'Accept: application/ld+json'
 ```
 
-For direct local testing, request http://127.0.0.1:8373/data/deployments/DEPLOYMENT_UUID/description. A resource request without /description redirects to the configured public domain; curl -L therefore needs that domain reachable. This does not change the identifiers to localhost.
+For Compose testing, request https://YOUR_PUBLICATION_HOST/data/deployments/DEPLOYMENT_UUID/description through the configured proxy port. Direct loopback access on port 8373 applies only when running Rust outside Compose. A resource request without /description redirects to the configured public domain; curl -L therefore needs that domain reachable. This does not change the identifiers to localhost.
 
 Existing installations can rebuild only the affected services after these code/runtime changes:
 
@@ -218,7 +218,7 @@ docker compose up -d --build --no-deps --wait ontop
 docker compose up -d --build --no-deps web
 ```
 
-The existing Nginx forwarding covers /data/; /sparql is routed directly to Ontop. No administrative SQL or capture restart is required.
+Nginx forwards exactly /sparql to Ontop and /data/ paths to Rust. ACME challenge files are served directly; other paths return 404. HTTP publication requests redirect with status 308 to the full configured HTTPS authority, including its port. Certificate paths and server-name matching use the hostname without the port. No administrative SQL or capture restart is required.
 
 ## Isolated tests
 
@@ -230,11 +230,17 @@ Run from the Honey-Open-Canary repository directory:
     docker compose -f semantic/tests/compose.yml up -d --build --wait
     env HONEY_SEMANTIC_INTEGRATION=1 semantic/.venv/bin/python -m unittest discover -s semantic/tests -p test_endpoint.py -v
 
-On a fresh checkout, install the two development requirements and run dependency preparation without --offline first.
+On a fresh checkout, install the two development requirements and run dependency preparation without --offline first. The fixture has its own bridge network and project name, with no PostgreSQL, Ontop or Rust ports published directly. HONEY_SEMANTIC_TEST_HTTP_PORT and HONEY_SEMANTIC_TEST_HTTPS_PORT override its published ports; use the same values when rendering and running Python tests and Compose.
 
-The fixture runs the production renderer with fixed synthetic identifiers and the actual versioned templates. It does not construct mapping rules or alter production files. Its JDBC properties are written explicitly in tests/ontop.properties. The fixture also runs the real honey-web binary against Ontop and checks every local instance IRI appearing as a subject or object, 303/404/406/405 behavior, HEAD, and equivalent Turtle/JSON-LD graphs including blank-node facets. The isolated Nginx serves HTTPS on 127.0.0.1:18443 with the honey.test Host header and a self-signed certificate; only the synthetic test client disables certificate verification.
+The fixture runs the production renderer with fixed synthetic identifiers and the actual versioned templates. It does not construct mapping rules or alter production files. Its JDBC properties are written explicitly in tests/ontop.properties. The fixture also runs the real honey-web binary against Ontop and checks every local instance IRI appearing as a subject or object, 303/404/406/405 behavior, HEAD, and equivalent Turtle/JSON-LD graphs including blank-node facets. The isolated Nginx serves HTTPS on 127.0.0.1:19443 and HTTP on 127.0.0.1:19080, using the honey.test:19443 publication authority and a self-signed certificate; only the synthetic test client disables certificate verification.
+
+Conditional RDF types use constant class IRIs and nullable subject identifiers in the mapping. Ontop expands class-valued columns using the data available at startup; that would miss types whose first records arrive later. A regression test recreates Ontop without command, file or IP-address classifications, then inserts records and checks their types without another restart. It restores the fixture afterward and also exercises proxy recovery after container recreation.
 
 Tests exercise unchanged templates, repeatable rendering, invalid/unfilled inputs, the template SQL against the RFC UUID vector and an independent Python calculation, read-only privileges, null/empty fields, traceability, current-state identity, imported outcome individuals without repeated facts, and superclass inference from the ontology. The fixture uses the production schema with synthetic data for the seven published tables, excluded sensor rows, and an unrelated table that the reader cannot access. Extended checks cover conservative input, typed file hashes, partial recordings/fingerprints, terminal truncation, session/source-address paths, curated infrastructure metadata, blank-node facet links and Turtle export, exact capture-only reader privileges, and absence of enrichment/analytical results. Reprovisioning tests verify that stale table grants are removed while existing rows remain intact.
+
+Deployment checks validate real Compose interpolation and private-service wiring without starting containers, and stub Docker for certificate-helper checks:
+
+    python3 -m unittest discover -s semantic/tests -p test_deployment.py -v
 
 Stop and remove the synthetic fixture when finished:
 

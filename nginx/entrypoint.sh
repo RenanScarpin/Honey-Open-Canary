@@ -1,7 +1,13 @@
 #!/bin/sh
 set -e
 
-CERT_DIR="/etc/letsencrypt/live/${TARGET_HOST}"
+: "${TARGET_HOST:?Set TARGET_HOST to the publication hostname and optional HTTPS port}"
+PUBLIC_HOSTNAME=${TARGET_HOST%%:*}
+ONTOP_UPSTREAM=${ONTOP_UPSTREAM:-http://ontop:8380}
+RUST_UPSTREAM=${RUST_UPSTREAM:-http://web:8373}
+export PUBLIC_HOSTNAME ONTOP_UPSTREAM RUST_UPSTREAM
+
+CERT_DIR="/etc/letsencrypt/live/${PUBLIC_HOSTNAME}"
 SELFSIGNED_DIR="/etc/nginx/ssl"
 
 # Self-signed fallback lets nginx start so certbot can pass the HTTP-01 challenge
@@ -14,13 +20,13 @@ render_conf() {
         openssl req -x509 -nodes -newkey rsa:2048 -days 1 \
             -keyout "${SELFSIGNED_DIR}/privkey.pem" \
             -out    "${SELFSIGNED_DIR}/fullchain.pem" \
-            -subj   "/CN=${TARGET_HOST}" 2>/dev/null
+            -subj   "/CN=${PUBLIC_HOSTNAME}" 2>/dev/null
         export CERT_PATH="${SELFSIGNED_DIR}"
     fi
 
     # Substitute only our env vars; nginx variables like $host stay untouched
     # shellcheck disable=SC2016
-    envsubst '${TARGET_HOST} ${CERT_PATH}' \
+    envsubst '${TARGET_HOST} ${PUBLIC_HOSTNAME} ${CERT_PATH} ${ONTOP_UPSTREAM} ${RUST_UPSTREAM}' \
         < /etc/nginx/templates/default.conf.template \
         > /etc/nginx/conf.d/default.conf
 }

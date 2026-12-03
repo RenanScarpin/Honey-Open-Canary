@@ -6,6 +6,7 @@ import ssl
 from pathlib import Path
 import subprocess
 import sys
+import time
 import unittest
 from urllib.error import HTTPError
 from urllib.parse import urlencode, urlsplit
@@ -17,14 +18,17 @@ from rdflib.compare import isomorphic
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from check_config import CORE, EVIDENCE
 from identity import uuid_v8
+from configure import HOST, HTTPS_PORT, HTTP_PORT
 
 COMPOSE = Path(__file__).with_name("compose.yml")
 SEMANTIC = Path(__file__).resolve().parents[1]
 RR = Namespace("http://www.w3.org/ns/r2rml#")
 MAPPING = Namespace("urn:honey:mapping:")
-ENDPOINT = "https://127.0.0.1:18443/sparql"
+HTTPS_ORIGIN = f"https://127.0.0.1:{HTTPS_PORT}"
+HTTP_ORIGIN = f"http://127.0.0.1:{HTTP_PORT}"
+ENDPOINT = HTTPS_ORIGIN + "/sparql"
 NAMESPACE = "80cead13-5025-4ead-a92c-9665ff343342"
-BASE = "https://honey.test/data/deployments/5dc6ee46-12a8-421c-b901-1ae2d69aca1f"
+BASE = f"https://{HOST}/data/deployments/5dc6ee46-12a8-421c-b901-1ae2d69aca1f"
 PREFIXES = f"PREFIX evidence: <{EVIDENCE}>\n"
 PREFIXES += """PREFIX infra: <https://example.org/honeypot/infrastructure/>
 PREFIX inter: <https://example.org/honeypot/interaction/>
@@ -54,7 +58,7 @@ def sparql(query, method="POST", accept="application/sparql-results+json"):
         request = Request(ENDPOINT, data=query.encode(), headers={"Accept": accept, "Content-Type": "application/sparql-query"})
     else:
         request = Request(ENDPOINT, data=urlencode({"query": query}).encode(), headers={"Accept": accept, "Content-Type": "application/x-www-form-urlencoded"})
-    request.add_header("Host", "honey.test")
+    request.add_header("Host", HOST)
     # The isolated Nginx fixture intentionally uses its self-signed bootstrap certificate.
     with urlopen(request, timeout=25, context=ssl._create_unverified_context()) as response:
         return response.read()
@@ -76,8 +80,74 @@ def ask(query):
     return json.loads(sparql(PREFIXES + query))["boolean"]
 
 
+def recreate_ontop():
+    subprocess.run([
+        "docker", "compose", "-f", str(COMPOSE), "up", "-d", "--no-deps",
+        "--force-recreate", "--wait", "--wait-timeout", "180", "ontop",
+    ], check=True, timeout=210)
+    # Nginx may retain the previous container's DNS answer for ten seconds.
+    deadline = time.monotonic() + 30
+    while True:
+        try:
+            if ask("ASK {}"):
+                return
+        except OSError:
+            pass
+        if time.monotonic() >= deadline:
+            raise AssertionError("Proxy did not recover after Ontop recreation")
+        time.sleep(0.5)
+
+
 @unittest.skipUnless(os.environ.get("HONEY_SEMANTIC_INTEGRATION") == "1", "Requires the isolated Compose fixture")
 class EndpointIntegration(unittest.TestCase):
+    def test_types_for_first_capture_after_empty_startup(self):
+        # Preloaded fixtures hide Ontop's startup expansion of class-valued
+        # columns. Start without any of the conditional types, then add them.
+        sql("""BEGIN;
+            CREATE TABLE startup_input_fixture AS TABLE public.input;
+            CREATE TABLE startup_downloads_fixture AS TABLE public.downloads;
+            CREATE TABLE startup_addresses_fixture AS SELECT id, ip FROM public.sessions;
+            DELETE FROM public.input;
+            DELETE FROM public.downloads;
+            UPDATE public.sessions SET ip = NULL;
+            COMMIT"""
+        )
+        try:
+            recreate_ontop()
+            for kind in ["evidence:CommandSubmissionObservation", "evidence:FileCaptureObservation",
+                         "evidence:FileTransferObservation", "observable:IPv4Address", "observable:IPv6Address"]:
+                self.assertFalse(ask(f"ASK {{ ?s a {kind} }}"), kind)
+            sql("""INSERT INTO public.input (id, input, success) VALUES (9001, 'first-command', true);
+                INSERT INTO public.downloads (id, url, outfile)
+                    VALUES (9001, 'https://example.test/first-file', 'first-file.bin');
+                UPDATE public.sessions SET ip = '203.0.113.11' WHERE id = '00000000000000000000000000000001';
+                UPDATE public.sessions SET ip = '2001:db8::2' WHERE id = '00000000000000000000000000000002'"""
+            )
+            command = observation("input", "input-conservative-v1", 9001)
+            transfer = observation("downloads", "file-report-v1", 9001)
+            self.assertTrue(ask(f'''ASK {{ <{command}> a evidence:CommandSubmissionObservation ;
+                evidence:commandText "first-command" }}'''))
+            self.assertTrue(ask(f'''ASK {{ <{transfer}> a evidence:FileCaptureObservation,
+                evidence:FileTransferObservation ; evidence:hasSupportingArtifact ?artifact ;
+                evidence:requestedURL ?url }}'''))
+            for version, value in [(4, "203.0.113.11"), (6, "2001:db8::2")]:
+                address = resource("objects", "ip-address-v1:literal:text:" + value)
+                self.assertTrue(ask(f'''ASK {{ <{address}> a observable:IPv{version}Address ;
+                    core:hasFacet ?facet . ?facet a observable:IPv{version}AddressFacet ;
+                    observable:addressValue "{value}" }}'''))
+        finally:
+            sql("""BEGIN;
+                DELETE FROM public.input;
+                DELETE FROM public.downloads;
+                INSERT INTO public.input SELECT * FROM startup_input_fixture;
+                INSERT INTO public.downloads SELECT * FROM startup_downloads_fixture;
+                UPDATE public.sessions s SET ip = backup.ip
+                    FROM startup_addresses_fixture backup WHERE s.id = backup.id;
+                DROP TABLE startup_input_fixture, startup_downloads_fixture, startup_addresses_fixture;
+                COMMIT"""
+            )
+            recreate_ontop()
+
     def test_sql_matches_rfc_vector_and_python(self):
         vector = Path(__file__).with_name("uuid-vector.sql").read_text()
         self.assertEqual(sql(vector).stdout.strip(), "5c146b14-3c52-8afd-938a-375d0df1fbf6")
@@ -386,16 +456,21 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
-def data_response(path, accept='text/turtle', method='GET'):
+def proxy_response(path, accept='text/turtle', method='GET', secure=True, host=HOST):
     opener = build_opener(HTTPSHandler(context=ssl._create_unverified_context()), NoRedirect())
-    request = Request('https://127.0.0.1:18443' + path, method=method,
-                      headers={'Host': 'honey.test', 'Accept': accept})
+    origin = HTTPS_ORIGIN if secure else HTTP_ORIGIN
+    request = Request(origin + path, method=method,
+                      headers={'Host': host, 'Accept': accept})
     try:
         response = opener.open(request, timeout=25)
     except HTTPError as error:
         response = error
     with response:
         return response.code, response.headers, response.read()
+
+
+def data_response(path, accept='text/turtle', method='GET'):
+    return proxy_response(path, accept, method)
 
 
 @unittest.skipUnless(os.environ.get('HONEY_SEMANTIC_INTEGRATION') == '1', 'Requires the isolated Compose fixture')
@@ -468,6 +543,33 @@ class ResourceDescriptions(unittest.TestCase):
         self.assertEqual(code, 200)
         self.assertEqual(body, b'')
         self.assertEqual(data_response(path, method='POST')[0], 405)
+
+
+@unittest.skipUnless(os.environ.get('HONEY_SEMANTIC_INTEGRATION') == '1', 'Requires the isolated Compose fixture')
+class ProxyRouting(unittest.TestCase):
+    def test_non_publication_paths_and_wrong_hosts_are_404(self):
+        for secure in [False, True]:
+            for path in ['/', '/api/stats', '/static/js/app.js', '/sparql/', '/sparql-extra', '/data', '/data-extra']:
+                with self.subTest(secure=secure, path=path):
+                    code, headers, _ = proxy_response(path, secure=secure)
+                    self.assertEqual(code, 404)
+                    self.assertNotIn('Location', headers)
+            self.assertEqual(proxy_response('/sparql', secure=secure, host='untrusted.test')[0], 404)
+
+    def test_http_publication_routes_redirect_to_the_canonical_https_authority(self):
+        for path in ['/sparql?query=ASK%20%7B%7D', urlsplit(BASE).path + '/description']:
+            for method in ['GET', 'POST']:
+                with self.subTest(path=path, method=method):
+                    code, headers, _ = proxy_response(path, method=method, secure=False)
+                    self.assertEqual(code, 308)
+                    self.assertEqual(headers['Location'], 'https://' + urlsplit(BASE).netloc + path)
+
+    def test_acme_files_are_served_on_http_and_https(self):
+        for secure in [False, True]:
+            code, _, body = proxy_response('/.well-known/acme-challenge/fixture-token', secure=secure)
+            self.assertEqual(code, 200)
+            self.assertEqual(body, b'synthetic-acme-token\n')
+            self.assertEqual(proxy_response('/.well-known/acme-challenge/missing', secure=secure)[0], 404)
 
 
 if __name__ == "__main__":

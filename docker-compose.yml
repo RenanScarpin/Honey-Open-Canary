@@ -1,12 +1,9 @@
-name: honey
+name: honey-open-canary
 
 services:
   postgres:
     image: postgres:17
-    container_name: postgres
     restart: unless-stopped
-    network_mode: host
-    env_file: .env
     environment:
       - POSTGRES_DB=${POSTGRES_DB}
       - POSTGRES_USER=${POSTGRES_USER}
@@ -24,25 +21,29 @@ services:
 
   postgres-init:
     image: postgres:17
-    network_mode: host
-    env_file: .env
     depends_on:
       postgres:
         condition: service_healthy
     environment:
       - PGPASSWORD=${POSTGRES_PASSWORD}
     entrypoint: ["psql"]
-    command: ["-h", "127.0.0.1", "-p", "${POSTGRES_PORT}", "-U", "${POSTGRES_USER}", "-d", "${POSTGRES_DB}", "-v", "ON_ERROR_STOP=1", "-f", "/schema.sql"]
+    command: ["-h", "postgres", "-p", "5432", "-U", "${POSTGRES_USER}", "-d", "${POSTGRES_DB}", "-v", "ON_ERROR_STOP=1", "-f", "/schema.sql"]
     volumes:
       - ./postgres/schema.sql:/schema.sql:ro
     restart: "no"
 
   cowrie:
     build: ./cowrie
-    container_name: cowrie
     restart: unless-stopped
-    network_mode: host
-    env_file: .env
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      - "${COWRIE_BIND_ADDRESS:-127.0.0.1}:${COWRIE_SSH_PORT:-3222}:2222"
+      - "${COWRIE_BIND_ADDRESS:-127.0.0.1}:${COWRIE_TELNET_PORT:-3223}:2223"
     depends_on:
       postgres-init:
         condition: service_completed_successfully
@@ -55,12 +56,11 @@ services:
   semantic-db-init:
     profiles: [semantic-admin]
     image: postgres:17
-    network_mode: host
     environment:
       PGPASSWORD: ${POSTGRES_PASSWORD}
       SEMANTIC_DB_PASSWORD: ${SEMANTIC_DB_PASSWORD:-}
     entrypoint: ["psql"]
-    command: ["-h", "127.0.0.1", "-p", "${POSTGRES_PORT:-5432}", "-U", "${POSTGRES_USER}", "-d", "${POSTGRES_DB}", "-v", "db=${POSTGRES_DB}", "-f", "/role.sql"]
+    command: ["-h", "postgres", "-p", "5432", "-U", "${POSTGRES_USER}", "-d", "${POSTGRES_DB}", "-v", "db=${POSTGRES_DB}", "-f", "/role.sql"]
     volumes:
       - ./semantic/database-role.sql:/role.sql:ro
     depends_on:
@@ -88,9 +88,8 @@ services:
       context: ./semantic
       dockerfile: Dockerfile
     restart: unless-stopped
-    network_mode: host
     environment:
-      ONTOP_JAVA_ARGS: -Dserver.address=127.0.0.1 -Djava.net.preferIPv4Stack=true
+      ONTOP_JAVA_ARGS: -Dserver.address=0.0.0.0 -Djava.net.preferIPv4Stack=true
     command:
       - --port=8380
       - --mapping=/opt/ontop/input/mapping.ttl
@@ -120,7 +119,7 @@ services:
       semantic-render:
         condition: service_completed_successfully
     healthcheck:
-      test: ["CMD", "wget", "-q", "-t1", "-O", "/dev/null", "http://127.0.0.1:8380/sparql?query=ASK%20%7B%7D"]
+      test: ["CMD", "wget", "-q", "-t1", "-O", "/dev/null", "--header=Accept: application/sparql-results+json", "http://127.0.0.1:8380/sparql?query=ASK%20%7B%7D"]
       interval: 15s
       timeout: 5s
       start_period: 60s
@@ -129,36 +128,39 @@ services:
   # Rust server: Ontop-backed RDF resource descriptions
   web:
     build: .
-    image: honey:local
-    container_name: web
+    image: honey-open-canary:local
     user: nobody
     entrypoint: ["honey-web"]
     restart: unless-stopped
-    network_mode: host
     environment:
       - TARGET_HOST=${TARGET_HOST}
       - SEMANTIC_DEPLOYMENT_ID=${SEMANTIC_DEPLOYMENT_ID}
-      - SEMANTIC_ONTOP_URL=http://127.0.0.1:8380/sparql
+      - SEMANTIC_ONTOP_URL=http://ontop:8380/sparql
+      - BIND=0.0.0.0:8373
 
   # Nginx: routes ports 80 and 443 by Host header
   nginx:
     build: ./nginx
-    container_name: nginx
     restart: unless-stopped
-    network_mode: host
-    env_file: .env
     environment:
-      - TARGET_HOST=${TARGET_HOST}
+      TARGET_HOST: ${TARGET_HOST}
+      ONTOP_UPSTREAM: http://ontop:8380
+      RUST_UPSTREAM: http://web:8373
+    ports:
+      - "${PROXY_BIND_ADDRESS:-127.0.0.1}:${PROXY_HTTP_PORT:-18080}:80"
+      - "${PROXY_BIND_ADDRESS:-127.0.0.1}:${PROXY_HTTPS_PORT:-18443}:443"
     volumes:
       - ./letsencrypt:/etc/letsencrypt:ro
       - ./certbot/www:/var/www/certbot:ro
     depends_on:
-      - web
+      ontop:
+        condition: service_healthy
+      web:
+        condition: service_started
 
   # Certbot: renews certificates every 12 hours
   certbot:
     image: certbot/certbot:v5.8.0@sha256:f70ad0adbb7e117f0fe42a63c553f28ea451edabc0148757b6efcd9735acaa20
-    network_mode: host
     volumes:
       - ./letsencrypt:/etc/letsencrypt
       - ./certbot/www:/var/www/certbot
@@ -168,6 +170,10 @@ services:
         certbot renew --webroot --webroot-path /var/www/certbot --quiet;
         sleep 12h & wait $${!};
       done"
+
+networks:
+  default:
+    driver: bridge
 
 volumes:
   postgres-data:
