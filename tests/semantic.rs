@@ -8,7 +8,6 @@ use axum::extract::State;
 use axum::http::{HeaderMap, Method, Request, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::post;
-use honey::live::Live;
 use honey::semantic::{Config, router};
 use serde_json::json;
 use tower::ServiceExt;
@@ -414,32 +413,29 @@ async fn head_and_method_handling_follow_get_routes() {
 }
 
 #[tokio::test]
-async fn semantic_module_preserves_dashboard_routes_and_fallbacks() {
-    let backend = backend(vec![Reply::new(200, ASK, r#"{"boolean":false}"#)]).await;
-    let dir = tempfile::tempdir().unwrap();
-    let dashboard = honey::web::router(
-        honey::web::Config {
-            stats_dir: dir.path().join("stats"),
-            wordlist_dir: dir.path().join("words"),
-            recaptcha_site_key: String::new(),
-            recaptcha_secret: String::new(),
-            recaptcha_min_score: 0.5,
-            recaptcha_verify_url: "http://unused.test".into(),
-        },
-        Live::new(),
-    );
-    let combined = dashboard.clone().merge(app(&backend));
+async fn standalone_server_has_no_dashboard_or_live_routes() {
+    let backend = backend(vec![]).await;
     for path in [
         "/",
         "/static/css/style.css",
+        "/static/js/app.js",
         "/api/stats",
+        "/api/wordlist",
+        "/api/wordlist/passwords/download",
+        "/api/verify-captcha",
+        "/api/live",
         "/api/nope",
         "/unrelated",
     ] {
-        let before = send(dashboard.clone(), Method::GET, path, &[]).await;
-        let after = send(combined.clone(), Method::GET, path, &[]).await;
-        assert_eq!(before, after, "{path}");
+        let (status, headers, body) = send(app(&backend), Method::GET, path, &[]).await;
+        assert_eq!(status, StatusCode::NOT_FOUND, "{path}");
+        assert!(!headers.contains_key(header::LOCATION), "{path}");
+        assert_eq!(
+            serde_json::from_slice::<serde_json::Value>(&body).unwrap(),
+            json!({"error":"not found"})
+        );
     }
-    let (status, _, _) = send(combined, Method::GET, &format!("{BASE}/description"), &[]).await;
+    let (status, _, _) = send(app(&backend), Method::POST, "/api/verify-captcha", &[]).await;
     assert_eq!(status, StatusCode::NOT_FOUND);
+    assert!(backend.state.requests.lock().unwrap().is_empty());
 }

@@ -1,12 +1,12 @@
 # honey
 
-SSH/Telnet honeypot that captures attacker sessions and serves them in a live web dashboard with downloadable credential wordlists.
+SSH/Telnet honeypot that captures attacker sessions and publishes them through SPARQL and dereferenceable RDF resource descriptions.
 
-**Stack:** Cowrie → PostgreSQL → Rust (axum) → Nginx (SSL + reCAPTCHA)
+**Stack:** Cowrie → PostgreSQL → Ontop (SPARQL) / Rust (RDF descriptions) → Nginx (HTTPS)
 
 It also has a Semantic Web publication that adds a public `/sparql` endpoint backed by Ontop and read-only PostgreSQL access, plus `/data/` resource descriptions served by Rust. The implementation follows `UCO`, `PROV-O` and `R2RML` vocabularies, and a new [application ontology](https://github.com/OGabiruuu/honeypotOntology) for honeypot federation.
 
-Cowrie listens on 2222/2223 (redirected from 22/23 via iptables). Sessions, logins, commands, and downloads go to PostgreSQL. Stats and wordlists are precomputed by background workers and served instantly by the web server.
+Cowrie listens on 2222/2223 (redirected from 22/23 via iptables). Sessions, logins, commands, and downloads go to PostgreSQL. The Rust web service serves only /data/ descriptions. Legacy stats and wordlist workers remain in this intermediate cleanup stage, but their output is no longer served.
 
 ---
 
@@ -68,11 +68,7 @@ SEMANTIC_DEPLOYMENT_ID=generated-deployment-uuid
 SEMANTIC_SOURCE_NAMESPACE_UUID=generated-source-uuid
 SEMANTIC_DB_PASSWORD=strong-reader-password-here
 
-RECAPTCHA_SITE_KEY=
-RECAPTCHA_SECRET_KEY=
 ```
-
-Get reCAPTCHA keys at [google.com/recaptcha/admin](https://www.google.com/recaptcha/admin): add your domain, choose v3, and paste both keys. Leave blank to disable the gate.
 
 ### 4. Prepare semantic publication
 
@@ -105,7 +101,7 @@ docker compose up -d --build
 | `cowrie` | SSH/Telnet honeypot on 2222/2223 |
 | `stats-gen` | Precomputes dashboard stats every 5 minutes |
 | `wordlist-gen` | Generates credential wordlists every 6 hours |
-| `web` | Dashboard and RDF resource descriptions on localhost:8373 |
+| `web` | RDF resource descriptions on localhost:8373 |
 | `nginx` | Routes 80/443 by domain |
 | `certbot` | Renews SSL every 12 hours |
 | `semantic-db-init` | Provisions the database reader for the SPARQL endpoint |
@@ -144,7 +140,14 @@ curl 'https://honey.example.com/sparql' \
   -H 'Accept: application/sparql-results+json'
 ```
 
-For dashboard visualization, open `https://honey.example.com`.
+Follow a deployment resource to its RDF description, replacing DEPLOYMENT_UUID with your configured deployment UUID:
+
+```bash
+curl -L 'https://honey.example.com/data/deployments/DEPLOYMENT_UUID' \
+  -H 'Accept: text/turtle'
+```
+
+The root URL and former dashboard API/static paths return 404.
 
 ---
 
@@ -170,5 +173,5 @@ cargo run --release --bin honey-import -- /path/to/cowrie.json*
 - Dashboard stats refresh every 5 minutes; wordlists every 6 hours.
 - `setup-port-redirect.sh` is idempotent, so you can run it again.
 - Back up the semantic UUIDs, `semantic/ontop.properties` and dependency cache.
-- `/sparql` is public and bypasses the dashboard reCAPTCHA.
+- `/sparql` and `/data/` are public; the Rust server has no reCAPTCHA integration.
 - For semantic configuration, maintenance and tests, see [semantic/README.md](semantic/README.md).

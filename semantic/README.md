@@ -179,7 +179,7 @@ infrastructure.rq lists the curated software versions and presented environment;
 
 ## Resource descriptions
 
-honey-web enables its semantic module when SEMANTIC_DEPLOYMENT_ID is set. TARGET_HOST must match the existing publication domain. SEMANTIC_ONTOP_URL defaults to http://127.0.0.1:8380/sparql; Compose explicitly supplies that local endpoint. The module has its own HTTP client/state and is merged with the dashboard router. It does not require Ontop to be available at dashboard startup.
+honey-web serves only the /data/ resource-description routes. TARGET_HOST and SEMANTIC_DEPLOYMENT_ID are required and validated before the server binds; TARGET_HOST must match the publication domain. SEMANTIC_ONTOP_URL defaults to http://127.0.0.1:8380/sparql; an explicit value must be a valid HTTP(S) endpoint. BIND defaults to 127.0.0.1:8373. The server does not require dashboard files, reCAPTCHA settings, stats, wordlists, or a Cowrie log. It can start while Ontop is unavailable; requests then receive the backend errors described below. Paths outside /data/ return 404.
 
 The four GET routes are:
 
@@ -214,7 +214,7 @@ docker compose up -d --build --no-deps --wait ontop
 docker compose up -d --build --no-deps web
 ```
 
-The existing Nginx dashboard forwarding already covers /data/. No administrative SQL or capture restart is required.
+The existing Nginx forwarding covers /data/; /sparql is routed directly to Ontop. No administrative SQL or capture restart is required.
 
 ## Isolated tests
 
@@ -236,11 +236,11 @@ Stop and remove the synthetic fixture when finished:
 
     docker compose -f honey/semantic/tests/compose.yml down --volumes
 
-Rust HTTP tests use a synthetic Ontop server and preserve the dashboard regression suite:
+Rust HTTP tests use a synthetic Ontop server to verify resource descriptions and that removed dashboard routes return 404. Binary startup tests verify that missing or invalid publication settings are rejected before binding:
 
 ```bash
 cargo fmt --check
-cargo test --locked --lib --test web --test semantic
+cargo test --locked --lib --test semantic --test server
 cargo clippy --locked --all-targets -- -D warnings
 ```
 

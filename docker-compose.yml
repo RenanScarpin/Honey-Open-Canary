@@ -208,7 +208,7 @@ services:
       postgres-init:
         condition: service_completed_successfully
 
-  # Web server: dashboard files and Ontop resource descriptions
+  # Rust server: Ontop-backed RDF resource descriptions
   web:
     build: .
     image: honey:local
@@ -221,16 +221,6 @@ services:
       - TARGET_HOST=${TARGET_HOST}
       - SEMANTIC_DEPLOYMENT_ID=${SEMANTIC_DEPLOYMENT_ID}
       - SEMANTIC_ONTOP_URL=http://127.0.0.1:8380/sparql
-      - RECAPTCHA_SITE_KEY=${RECAPTCHA_SITE_KEY}
-      - RECAPTCHA_SECRET_KEY=${RECAPTCHA_SECRET_KEY}
-      - RECAPTCHA_MIN_SCORE=${RECAPTCHA_MIN_SCORE:-0.5}
-      - WORDLIST_DIR=/wordlists
-      - STATS_DIR=/stats
-      - COWRIE_LOG=/cowrie-log/cowrie.json
-    volumes:
-      - wordlists:/wordlists:ro
-      - stats:/stats:ro
-      - ./cowrie/var/log/cowrie:/cowrie-log:ro
 
   # Nginx: routes ports 80 and 443 by Host header
   nginx:

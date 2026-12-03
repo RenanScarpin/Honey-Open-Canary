@@ -146,7 +146,7 @@ pub fn router(cfg: Config) -> Router {
         .fallback(not_found)
         .layer(map_response(publication_headers))
         .with_state(Arc::new(cfg));
-    Router::new().nest("/data", routes)
+    Router::new().nest("/data", routes).fallback(not_found)
 }
 
 fn valid_uuid(value: &str) -> bool {
