@@ -49,10 +49,19 @@ jobs:
       - run: docker build --tag honey:ci .
       - name: binaries run in the runtime image
         run: |
-          set +e
-          docker run --rm --entrypoint honey-import honey:ci
-          test $? -eq 2
-      - run: docker run --rm --entrypoint sh honey:ci -c 'test -x /usr/local/bin/stats-gen.sh && test -x /usr/local/bin/wordlist-gen.sh'
+          set -eu
+          status=0
+          docker run --rm --entrypoint honey-import honey:ci || status=$?
+          test "$status" -eq 2
+      - name: runtime image contains only the retained application binaries
+        run: |
+          docker run --rm --entrypoint sh honey:ci -ec '
+            test -x /usr/local/bin/honey-web
+            test -x /usr/local/bin/honey-import
+            for removed in honey-stats honey-wordlists honey-bloom stats-gen.sh wordlist-gen.sh; do
+              test ! -e "/usr/local/bin/$removed"
+            done
+          '
 
   shell:
     runs-on: ubuntu-24.04

@@ -126,88 +126,6 @@ services:
       start_period: 60s
       retries: 4
 
-  # GeoIP database downloader: runs once, skips if the databases exist
-  geoip-init:
-    build:
-      context: ./scripts
-      dockerfile: Dockerfile.geoip-init
-    restart: "no"
-    environment:
-      - GEOIP_DIR=/geoip
-    volumes:
-      - ./scripts/geoip-init.sh:/geoip-init.sh:ro
-      - geoip:/geoip
-    entrypoint: ["/bin/sh", "/geoip-init.sh"]
-
-  # Stats generator: runs on startup, then every 5 minutes
-  stats-gen:
-    build: .
-    image: honey:local
-    restart: unless-stopped
-    network_mode: host
-    env_file: .env
-    environment:
-      - POSTGRES_HOST=${POSTGRES_HOST:-127.0.0.1}
-      - POSTGRES_PORT=${POSTGRES_PORT:-5432}
-      - POSTGRES_DB=${POSTGRES_DB}
-      - POSTGRES_USER=${POSTGRES_USER}
-      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
-      - STATS_DIR=/stats
-      - WORDLIST_DIR=/wordlists
-      - GEOIP_COUNTRY_DB=/geoip/country.mmdb
-      - GEOIP_ASN_DB=/geoip/asn.mmdb
-    volumes:
-      - stats:/stats
-      - wordlists:/wordlists:ro
-      - geoip:/geoip:ro
-    entrypoint: ["/usr/local/bin/stats-gen.sh"]
-    depends_on:
-      postgres-init:
-        condition: service_completed_successfully
-      geoip-init:
-        condition: service_completed_successfully
-
-  # Bloom filter builder: runs once, skips if a current-format filter exists
-  bloom-init:
-    build: .
-    image: honey:local
-    restart: "no"
-    network_mode: host
-    environment:
-      - BLOOM_DIR=/bloom
-      # Space-separated URLs, streamed one at a time and never written to disk.
-      # Lists: xato-net 1 M, NCSC 100 k, Pwdb top 1 M, probable top 12 k, darkweb 2017 top 10 k.
-      # Override in .env to customise.
-      - BLOOM_WORDLIST_URLS=${BLOOM_WORDLIST_URLS:-https://raw.githubusercontent.com/danielmiessler/SecLists/master/Passwords/Common-Credentials/xato-net-10-million-passwords-1000000.txt https://raw.githubusercontent.com/danielmiessler/SecLists/master/Passwords/Common-Credentials/100k-most-used-passwords-NCSC.txt https://raw.githubusercontent.com/danielmiessler/SecLists/master/Passwords/Common-Credentials/Pwdb_top-1000000.txt https://raw.githubusercontent.com/danielmiessler/SecLists/master/Passwords/Common-Credentials/probable-v2_top-12000.txt https://raw.githubusercontent.com/danielmiessler/SecLists/master/Passwords/Common-Credentials/darkweb2017_top-10000.txt}
-    volumes:
-      - bloom:/bloom
-    entrypoint: ["honey-bloom"]
-
-  # Wordlist generator: runs on startup, then every 6 hours
-  wordlist-gen:
-    build: .
-    image: honey:local
-    restart: unless-stopped
-    network_mode: host
-    env_file: .env
-    environment:
-      - POSTGRES_HOST=${POSTGRES_HOST:-127.0.0.1}
-      - POSTGRES_PORT=${POSTGRES_PORT:-5432}
-      - POSTGRES_DB=${POSTGRES_DB}
-      - POSTGRES_USER=${POSTGRES_USER}
-      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
-      - WORDLIST_DIR=/wordlists
-      - BLOOM_DIR=/bloom
-    volumes:
-      - wordlists:/wordlists
-      - bloom:/bloom
-    entrypoint: ["/usr/local/bin/wordlist-gen.sh"]
-    depends_on:
-      bloom-init:
-        condition: service_completed_successfully
-      postgres-init:
-        condition: service_completed_successfully
-
   # Rust server: Ontop-backed RDF resource descriptions
   web:
     build: .
@@ -253,8 +171,4 @@ services:
 
 volumes:
   postgres-data:
-  wordlists:
-  stats:
-  bloom:
-  geoip:
   semantic-rendered:

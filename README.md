@@ -6,7 +6,7 @@ SSH/Telnet honeypot that captures attacker sessions and publishes them through S
 
 It also has a Semantic Web publication that adds a public `/sparql` endpoint backed by Ontop and read-only PostgreSQL access, plus `/data/` resource descriptions served by Rust. The implementation follows `UCO`, `PROV-O` and `R2RML` vocabularies, and a new [application ontology](https://github.com/OGabiruuu/honeypotOntology) for honeypot federation.
 
-Cowrie listens on 2222/2223 (redirected from 22/23 via iptables). Sessions, logins, commands, and downloads go to PostgreSQL. The Rust web service serves only /data/ descriptions. Legacy stats and wordlist workers remain in this intermediate cleanup stage, but their output is no longer served.
+Cowrie listens on 2222/2223 (redirected from 22/23 via iptables). Sessions, logins, commands, and downloads go to PostgreSQL. The Rust web service serves only /data/ descriptions. Cowrie remains the capture baseline until the OpenCanary replacement is implemented.
 
 ---
 
@@ -99,8 +99,6 @@ docker compose up -d --build
 | `postgres` | Stores all honeypot data |
 | `postgres-init` | Applies DB schema (runs once, exits) |
 | `cowrie` | SSH/Telnet honeypot on 2222/2223 |
-| `stats-gen` | Precomputes dashboard stats every 5 minutes |
-| `wordlist-gen` | Generates credential wordlists every 6 hours |
 | `web` | RDF resource descriptions on localhost:8373 |
 | `nginx` | Routes 80/443 by domain |
 | `certbot` | Renews SSL every 12 hours |
@@ -162,7 +160,7 @@ cargo run --release --bin honey-import -- /path/to/cowrie.json*
 - Reads DB credentials from the environment, then from `.env` in the current directory
 - Each file imports in one transaction
 - Re-runs skip known sessions, sensors and clients, but insert auth, input, download and fingerprint rows again
-- After import, `stats-gen` and `wordlist-gen` will pick up the new data on their next run
+- Ontop queries the imported rows directly; no background worker or RDF export is needed.
 
 ---
 
@@ -170,8 +168,8 @@ cargo run --release --bin honey-import -- /path/to/cowrie.json*
 
 - All containers use `network_mode: host` and communicate via `127.0.0.1`.
 - `.env` is gitignored. Never commit it.
-- Dashboard stats refresh every 5 minutes; wordlists every 6 hours.
 - `setup-port-redirect.sh` is idempotent, so you can run it again.
 - Back up the semantic UUIDs, `semantic/ontop.properties` and dependency cache.
 - `/sparql` and `/data/` are public; the Rust server has no reCAPTCHA integration.
+- Worker services, wordlists, Bloom filters and GeoIP lookups are removed. Existing GeoIP mappings and cache/campaign tables remain for the subsequent schema and mapping cleanup.
 - For semantic configuration, maintenance and tests, see [semantic/README.md](semantic/README.md).

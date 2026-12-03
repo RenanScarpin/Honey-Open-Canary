@@ -244,4 +244,4 @@ cargo test --locked --lib --test semantic --test server
 cargo clippy --locked --all-targets -- -D warnings
 ```
 
-PostgreSQL-specific Rust tests require their separately configured test database; the semantic Compose fixture verifies the actual Ontop/PostgreSQL publication path.
+The Cowrie importer integration test runs when HONEY_TEST_PG points to an isolated PostgreSQL test database whose name contains "test". It loads the capture schema, resets fixture tables, and verifies imported records and repeated imports. Run it with `cargo test --locked --test pipeline_pg`; without HONEY_TEST_PG it skips database execution. CI supplies PostgreSQL 17. The semantic Compose fixture separately verifies the actual Ontop/PostgreSQL publication path.

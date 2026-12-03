@@ -1,10 +1,7 @@
 use std::collections::HashMap;
 
-use anyhow::{Context, Result, bail};
-use chrono::{DateTime, Utc};
-use postgres::types::Type;
-use postgres::{Client, NoTls, Row};
-use serde_json::{Map, Value, json};
+use anyhow::{Context, Result};
+use postgres::{Client, NoTls};
 
 /// Reads `POSTGRES_*` from the environment, then from `fallback`, then from `defaults`.
 pub fn connect(fallback: &HashMap<String, String>, defaults: &[(&str, &str)]) -> Result<Client> {
@@ -30,9 +27,6 @@ pub fn connect(fallback: &HashMap<String, String>, defaults: &[(&str, &str)]) ->
     Ok(cfg.connect(NoTls)?)
 }
 
-pub const HOST_PORT_DEFAULTS: [(&str, &str); 2] =
-    [("POSTGRES_HOST", "127.0.0.1"), ("POSTGRES_PORT", "5432")];
-
 /// Parses `KEY=VALUE` lines; strips matching single or double quotes.
 pub fn parse_dotenv(text: &str) -> HashMap<String, String> {
     text.lines()
@@ -48,30 +42,6 @@ pub fn parse_dotenv(text: &str) -> HashMap<String, String> {
             (k.trim().to_string(), unquoted.to_string())
         })
         .collect()
-}
-
-pub fn row_json(row: &Row) -> Result<Value> {
-    let mut obj = Map::new();
-    for (i, col) in row.columns().iter().enumerate() {
-        let v = match *col.type_() {
-            Type::INT8 => json!(row.try_get::<_, Option<i64>>(i)?),
-            Type::INT4 => json!(row.try_get::<_, Option<i32>>(i)?),
-            Type::FLOAT8 => json!(row.try_get::<_, Option<f64>>(i)?),
-            Type::BOOL => json!(row.try_get::<_, Option<bool>>(i)?),
-            Type::TIMESTAMPTZ => json!(row.try_get::<_, Option<DateTime<Utc>>>(i)?.map(crate::iso)),
-            Type::JSON | Type::JSONB => row.try_get::<_, Option<Value>>(i)?.unwrap_or(Value::Null),
-            Type::TEXT | Type::VARCHAR | Type::BPCHAR => {
-                json!(row.try_get::<_, Option<String>>(i)?)
-            }
-            ref t => bail!("column {}: unsupported type {t}", col.name()),
-        };
-        obj.insert(col.name().to_string(), v);
-    }
-    Ok(Value::Object(obj))
-}
-
-pub fn rows_json(rows: &[Row]) -> Result<Vec<Value>> {
-    rows.iter().map(row_json).collect()
 }
 
 #[cfg(test)]
