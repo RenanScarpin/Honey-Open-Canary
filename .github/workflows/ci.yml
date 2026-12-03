@@ -65,6 +65,54 @@ jobs:
             done
           '
 
+  semantic:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: Honey-Open-Canary
+    env:
+      COMPOSE_PROJECT_NAME: honey-open-canary-ci-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: Honey-Open-Canary
+      - name: checkout the tested ontology revision as a sibling
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: OGabiruuu/honeypotOntology
+          ref: 72a0170a80a052725234590838408ebb508fc8c8
+          path: honeypotOntology
+          persist-credentials: false
+      - name: install semantic test requirements
+        run: |
+          python3 -m venv semantic/.venv
+          semantic/.venv/bin/python -m pip install -r semantic/requirements.txt
+      - name: prepare imports and verify offline resolution
+        run: |
+          semantic/.venv/bin/python semantic/dependencies.py
+          semantic/.venv/bin/python semantic/dependencies.py --offline
+      - name: run offline publication checks
+        run: |
+          semantic/.venv/bin/python -m unittest discover -s semantic/tests -p test_contract.py -v
+          semantic/.venv/bin/python semantic/tests/configure.py
+          semantic/.venv/bin/python semantic/check_config.py \
+            --mapping semantic/generated/test/mapping.ttl \
+            --facts semantic/generated/test/facts.ttl \
+            --properties semantic/tests/ontop.properties --target-host honey.test:19443
+      - name: start isolated PostgreSQL, Ontop, Rust and Nginx fixture
+        run: docker compose -f semantic/tests/compose.yml up -d --build --wait --wait-timeout 300
+      - name: query and dereference the published fixture
+        env:
+          HONEY_SEMANTIC_INTEGRATION: "1"
+        run: semantic/.venv/bin/python -m unittest discover -s semantic/tests -p test_endpoint.py -v
+      - name: show fixture logs on failure
+        if: failure()
+        run: docker compose -f semantic/tests/compose.yml logs --no-color
+      - name: remove isolated fixture and volumes
+        if: always()
+        run: docker compose -f semantic/tests/compose.yml down --volumes --remove-orphans
+
   shell:
     runs-on: ubuntu-24.04
     steps:

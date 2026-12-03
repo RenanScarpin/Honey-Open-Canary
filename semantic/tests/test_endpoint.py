@@ -493,14 +493,18 @@ class ResourceDescriptions(unittest.TestCase):
                 code, headers, _ = data_response(path)
                 self.assertEqual(code, 303)
                 self.assertEqual(headers['Location'], iri + '/description')
-                code, headers, body = data_response(path + '/description')
-                self.assertEqual(code, 200)
-                self.assertEqual(headers.get_content_type(), 'text/turtle')
-                self.assertEqual(headers['Cache-Control'], 'no-store')
-                graph = Graph().parse(data=body, format='turtle')
-                self.assertTrue(list(graph.triples((URIRef(iri), None, None))))
-                self.assertTrue(all(subject == URIRef(iri) or isinstance(subject, BNode)
-                                    for subject in graph.subjects()))
+                graphs = []
+                for accept, fmt in [('text/turtle', 'turtle'), ('application/ld+json', 'json-ld')]:
+                    code, headers, body = data_response(path + '/description', accept)
+                    self.assertEqual(code, 200)
+                    self.assertEqual(headers.get_content_type(), accept)
+                    self.assertEqual(headers['Cache-Control'], 'no-store')
+                    graph = Graph().parse(data=body, format=fmt)
+                    self.assertTrue(list(graph.triples((URIRef(iri), None, None))))
+                    self.assertTrue(all(subject == URIRef(iri) or isinstance(subject, BNode)
+                                        for subject in graph.subjects()))
+                    graphs.append(graph)
+                self.assertTrue(isomorphic(*graphs), iri)
 
     def test_turtle_and_jsonld_include_facets_and_preserve_resource_identity(self):
         cases = [
@@ -549,7 +553,9 @@ class ResourceDescriptions(unittest.TestCase):
 class ProxyRouting(unittest.TestCase):
     def test_non_publication_paths_and_wrong_hosts_are_404(self):
         for secure in [False, True]:
-            for path in ['/', '/api/stats', '/static/js/app.js', '/sparql/', '/sparql-extra', '/data', '/data-extra']:
+            for path in ['/', '/api/stats', '/api/wordlist', '/api/wordlist/passwords/download',
+                         '/api/verify-captcha', '/api/live', '/static/css/style.css', '/static/js/app.js',
+                         '/sparql/', '/sparql-extra', '/data', '/data-extra']:
                 with self.subTest(secure=secure, path=path):
                     code, headers, _ = proxy_response(path, secure=secure)
                     self.assertEqual(code, 404)

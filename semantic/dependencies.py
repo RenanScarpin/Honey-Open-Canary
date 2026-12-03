@@ -27,6 +27,8 @@ def upstream_url(iri):
         return "https://www.w3.org/ns/prov-o-20130430.ttl"
     if iri == "http://purl.org/co":
         return "https://raw.githubusercontent.com/collections-ontology/collections-ontology/619e7b02646321174635fd04be658e338bf7d1d7/collections.owl"
+    if iri == "http://purl.org/spar/error":
+        return "https://raw.githubusercontent.com/SPAROntologies/error/736b2ab7b5fa8be47e4bc3e1ee010dc152add4df/docs/current/error.ttl"
     return iri.replace("http://", "https://", 1)
 
 
