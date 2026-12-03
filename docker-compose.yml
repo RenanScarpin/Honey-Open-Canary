@@ -208,7 +208,7 @@ services:
       postgres-init:
         condition: service_completed_successfully
 
-  # Stats dashboard: serves the files from stats-gen and wordlist-gen
+  # Web server: dashboard files and Ontop resource descriptions
   web:
     build: .
     image: honey:local
@@ -218,6 +218,9 @@ services:
     restart: unless-stopped
     network_mode: host
     environment:
+      - TARGET_HOST=${TARGET_HOST}
+      - SEMANTIC_DEPLOYMENT_ID=${SEMANTIC_DEPLOYMENT_ID}
+      - SEMANTIC_ONTOP_URL=http://127.0.0.1:8380/sparql
       - RECAPTCHA_SITE_KEY=${RECAPTCHA_SITE_KEY}
       - RECAPTCHA_SECRET_KEY=${RECAPTCHA_SECRET_KEY}
       - RECAPTCHA_MIN_SCORE=${RECAPTCHA_MIN_SCORE:-0.5}

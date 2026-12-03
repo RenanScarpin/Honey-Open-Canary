@@ -7,13 +7,15 @@ from pathlib import Path
 import subprocess
 import sys
 import unittest
-from urllib.parse import urlencode
-from urllib.request import Request, urlopen
+from urllib.error import HTTPError
+from urllib.parse import urlencode, urlsplit
+from urllib.request import HTTPRedirectHandler, HTTPSHandler, Request, build_opener, urlopen
 
 from rdflib import BNode, Graph, Namespace, URIRef
+from rdflib.compare import isomorphic
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from check_config import EVIDENCE
+from check_config import CORE, EVIDENCE
 from identity import uuid_v8
 
 COMPOSE = Path(__file__).with_name("compose.yml")
@@ -369,6 +371,91 @@ class EndpointIntegration(unittest.TestCase):
         self.assertTrue(list(graph.objects(None, observable.filePath)))
         self.assertTrue(list(graph.objects(None, observable.hash)))
 
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, request, fp, code, message, headers, new_url):
+        return None
+
+
+def data_response(path, accept='text/turtle', method='GET'):
+    opener = build_opener(HTTPSHandler(context=ssl._create_unverified_context()), NoRedirect())
+    request = Request('https://127.0.0.1:18443' + path, method=method,
+                      headers={'Host': 'honey.test', 'Accept': accept})
+    try:
+        response = opener.open(request, timeout=25)
+    except HTTPError as error:
+        response = error
+    with response:
+        return response.code, response.headers, response.read()
+
+
+@unittest.skipUnless(os.environ.get('HONEY_SEMANTIC_INTEGRATION') == '1', 'Requires the isolated Compose fixture')
+class ResourceDescriptions(unittest.TestCase):
+    def test_every_published_kind_and_deployment_has_a_description(self):
+        resources = [BASE]
+        for kind in ['datasets', 'records', 'observations', 'sessions', 'objects',
+                     'artifacts', 'hashes', 'results', 'software', 'environments']:
+            rows = bindings(f'''SELECT DISTINCT ?resource WHERE {{
+                ?resource ?p ?o . FILTER(isIRI(?resource) && STRSTARTS(STR(?resource), "{BASE}/{kind}/"))
+            }} LIMIT 1''')
+            self.assertEqual(len(rows), 1, kind)
+            resources.append(rows[0]['resource']['value'])
+        for iri in resources:
+            with self.subTest(resource=iri):
+                path = urlsplit(iri).path
+                code, headers, _ = data_response(path)
+                self.assertEqual(code, 303)
+                self.assertEqual(headers['Location'], iri + '/description')
+                code, headers, body = data_response(path + '/description')
+                self.assertEqual(code, 200)
+                self.assertEqual(headers.get_content_type(), 'text/turtle')
+                self.assertEqual(headers['Cache-Control'], 'no-store')
+                graph = Graph().parse(data=body, format='turtle')
+                self.assertTrue(list(graph.triples((URIRef(iri), None, None))))
+                self.assertTrue(all(subject == URIRef(iri) or isinstance(subject, BNode)
+                                    for subject in graph.subjects()))
+
+    def test_turtle_and_jsonld_include_facets_and_preserve_resource_identity(self):
+        cases = [
+            resource('artifacts', 'captured-file-v1:public.downloads:id:int4:1'),
+            resource('artifacts', 'terminal-recording-v1:public.ttylog:id:int4:1'),
+        ]
+        cases += [row['software']['value'] for row in bindings('SELECT ?software WHERE { ?software a observable:Software }')]
+        for iri in cases:
+            with self.subTest(resource=iri):
+                graphs = []
+                for accept, fmt in [('text/turtle', 'turtle'), ('application/ld+json', 'json-ld')]:
+                    code, headers, body = data_response(urlsplit(iri).path + '/description', accept)
+                    self.assertEqual(code, 200)
+                    self.assertEqual(headers.get_content_type(), accept)
+                    graph = Graph().parse(data=body, format=fmt)
+                    facets = list(graph.objects(URIRef(iri), CORE.hasFacet))
+                    self.assertTrue(facets)
+                    self.assertTrue(all(isinstance(facet, BNode) for facet in facets))
+                    self.assertTrue(all(list(graph.triples((facet, None, None))) for facet in facets))
+                    graphs.append(graph)
+                self.assertTrue(isomorphic(*graphs))
+
+    def test_missing_resources_retired_facets_and_unknown_paths_are_404(self):
+        missing = BASE + '/objects/00000000-0000-8000-8000-000000000000'
+        for iri in [missing, missing + '/description', BASE + '/facets/' + NAMESPACE,
+                    BASE + '/unknown/' + NAMESPACE, BASE + '/objects/not-a-uuid', BASE + '/description/extra']:
+            code, headers, _ = data_response(urlsplit(iri).path)
+            self.assertEqual(code, 404, iri)
+            self.assertNotIn('Location', headers)
+
+    def test_http_negotiation_head_and_method_errors(self):
+        path = urlsplit(BASE).path
+        code, headers, _ = data_response(path + '/description', 'application/ld+json;q=0.9,text/turtle;q=0.1')
+        self.assertEqual(code, 200)
+        self.assertEqual(headers.get_content_type(), 'application/ld+json')
+        self.assertEqual(headers['Vary'], 'Accept')
+        self.assertEqual(data_response(path + '/description', 'application/json')[0], 406)
+        code, headers, body = data_response(path + '/description', method='HEAD')
+        self.assertEqual(code, 200)
+        self.assertEqual(body, b'')
+        self.assertEqual(data_response(path, method='POST')[0], 405)
 
 
 if __name__ == "__main__":

@@ -79,6 +79,21 @@ services:
     depends_on:
       ontop:
         condition: service_healthy
+      web:
+        condition: service_started
+  web:
+    build:
+      context: ../..
+    entrypoint: ["honey-web"]
+    network_mode: service:ontop
+    environment:
+      BIND: 127.0.0.1:8373
+      TARGET_HOST: honey.test
+      SEMANTIC_DEPLOYMENT_ID: 5dc6ee46-12a8-421c-b901-1ae2d69aca1f
+      SEMANTIC_ONTOP_URL: http://127.0.0.1:8380/sparql
+    depends_on:
+      ontop:
+        condition: service_healthy
 
 volumes:
   rendered:

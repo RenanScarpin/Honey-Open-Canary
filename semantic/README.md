@@ -2,7 +2,7 @@
 
 Ontop translates SPARQL queries into read-only SQL over the existing PostgreSQL database. The R2RML and metadata remain explicit, versioned templates. A small startup renderer replaces their identity markers; it does not construct semantic rules, SQL, ontology definitions, or JDBC settings. Query execution does not call Python, and no capture tables, functions, schemas, or extensions are changed.
 
-The public /sparql route is provided by the existing Nginx HTTPS server. Instance identifiers use /data/ paths, but their HTTP description handler remains pending. No production deployment is configured or performed by these files.
+Nginx exposes /sparql through Ontop and forwards /data/ to the existing Rust web server. The semantic Rust module returns resource descriptions using Ontop; it does not connect to PostgreSQL or maintain a second RDF store. No production deployment is configured or performed by these files.
 
 ## File responsibilities
 
@@ -18,6 +18,7 @@ The public /sparql route is provided by the existing Nginx HTTPS server. Instanc
 | dependencies.py | Explicit dependency acquisition/integrity check before deployment or an ontology update. |
 | identity.py | Explicit initial identity generation and deterministic marker substitution using existing configuration. |
 | check_config.py | Optional offline consistency checks of rendered files and the manual JDBC properties. |
+| ../src/semantic.rs | Resource validation, 303 redirects, RDF description requests and HTTP errors. |
 | database-role.sql | Explicit administrative provisioning of the reader role. |
 
 The ontology is the source of class/property definitions and named authentication outcomes. The mapping refers to those terms. The facts file contains only installation-specific assertions, including the known software components and presented persona; it does not repeat AuthenticationAccepted or AuthenticationRejected declarations.
@@ -176,6 +177,45 @@ The queries directory also includes traceability, accepted sessions, and shared 
 
 infrastructure.rq lists the curated software versions and presented environment; commands.rq lists known command submissions; captured-files.rq shows reported artifacts, storage paths, URLs and valid hashes; geoip.rq joins session addresses to available country/ASN results.
 
+## Resource descriptions
+
+honey-web enables its semantic module when SEMANTIC_DEPLOYMENT_ID is set. TARGET_HOST must match the existing publication domain. SEMANTIC_ONTOP_URL defaults to http://127.0.0.1:8380/sparql; Compose explicitly supplies that local endpoint. The module has its own HTTP client/state and is merged with the dashboard router. It does not require Ontop to be available at dashboard startup.
+
+The four GET routes are:
+
+| Path below /data/ | Response |
+|---|---|
+| deployments/{deployment} | 303 to the deployment's /description. |
+| deployments/{deployment}/description | RDF description of the deployment. |
+| deployments/{deployment}/{kind}/{uuid} | 303 to that resource's /description. |
+| deployments/{deployment}/{kind}/{uuid}/description | RDF description of that resource. |
+
+Supported kinds are datasets, records, observations, sessions, objects, artifacts, hashes, results, software and environments. The configured deployment and canonical lowercase UUID syntax are checked before querying. Retired facets paths and unsupported kinds return 404. Redirects use the configured HTTPS publication domain, independently of request Host headers or query parameters.
+
+A fixed ASK query checks for currently available subject triples before either redirecting or requesting a description. Missing descriptions return 404; this is not an ontological assertion of nonexistence. Backend failures and invalid responses return 502, timeouts return 504, and unsupported formats return 406. GET routes also support HEAD. Responses use Cache-Control: no-store and Vary: Accept.
+
+Descriptions contain the resource's outgoing triples and all outgoing triples of its directly attached blank-node facets, retrieved in the same CONSTRUCT request. Current mappings use direct facets; linked named objects remain references and can be dereferenced separately. Artifact descriptions contain metadata, not captured file bytes. The HTTP layer introduces no vocabulary terms, identity changes or SHACL validation. Existence and description are separate live queries, without a cross-query snapshot guarantee.
+
+Turtle (text/turtle) is the default. JSON-LD (application/ld+json) is selected using Accept, including quality weights, wildcards and explicit exclusions. Ontop serializes both formats; Rust forwards the RDF body. The Ontop image includes a pinned full Temurin 11.0.30 runtime because its reduced upstream runtime omits java.net.http, required by the bundled JSON-LD writer. Ontop remains at version 5.5.0.
+
+```bash
+curl -L 'https://YOUR_DASHBOARD_HOST/data/deployments/DEPLOYMENT_UUID' \
+  -H 'Accept: text/turtle'
+curl -L 'https://YOUR_DASHBOARD_HOST/data/deployments/DEPLOYMENT_UUID/software/SOFTWARE_UUID' \
+  -H 'Accept: application/ld+json'
+```
+
+For direct local testing, request http://127.0.0.1:8373/data/deployments/DEPLOYMENT_UUID/description. A resource request without /description redirects to the configured public domain; curl -L therefore needs that domain reachable. This does not change the identifiers to localhost.
+
+Existing installations can rebuild only the affected services after these code/runtime changes:
+
+```bash
+docker compose up -d --build --no-deps --wait ontop
+docker compose up -d --build --no-deps web
+```
+
+The existing Nginx dashboard forwarding already covers /data/. No administrative SQL or capture restart is required.
+
 ## Isolated tests
 
 Run from the parent project directory:
@@ -188,10 +228,20 @@ Run from the parent project directory:
 
 On a fresh checkout, install the two development requirements and run dependency preparation without --offline first.
 
-The fixture runs the production renderer with fixed synthetic identifiers and the actual versioned templates. It does not construct mapping rules or alter production files. Its JDBC properties are written explicitly in tests/ontop.properties. The isolated Nginx serves HTTPS on 127.0.0.1:18443 with the honey.test Host header and a self-signed certificate; only the synthetic test client disables certificate verification.
+The fixture runs the production renderer with fixed synthetic identifiers and the actual versioned templates. It does not construct mapping rules or alter production files. Its JDBC properties are written explicitly in tests/ontop.properties. The fixture also runs the real honey-web binary against Ontop and checks every published resource kind, 303/404/406/405 behavior, HEAD, and equivalent Turtle/JSON-LD graphs including blank-node facets. The isolated Nginx serves HTTPS on 127.0.0.1:18443 with the honey.test Host header and a self-signed certificate; only the synthetic test client disables certificate verification.
 
 Tests exercise unchanged templates, repeatable rendering, invalid/unfilled inputs, the template SQL against the RFC UUID vector and an independent Python calculation, read-only privileges, null/empty fields, traceability, current-state identity, imported outcome individuals without repeated facts, and superclass inference from the ontology. The fixture uses the production schema with synthetic data for the eight published tables, excluded sensor/campaign rows and an unrelated table that the reader cannot access. Extended checks cover conservative input, typed file hashes, partial recordings/fingerprints, terminal truncation, address/GeoIP joins, curated infrastructure metadata, blank-node facet links and Turtle export, and exclusion of sensor/campaign SQL data, including denied reader access to both tables.
 
 Stop and remove the synthetic fixture when finished:
 
     docker compose -f honey/semantic/tests/compose.yml down --volumes
+
+Rust HTTP tests use a synthetic Ontop server and preserve the dashboard regression suite:
+
+```bash
+cargo fmt --check
+cargo test --locked --lib --test web --test semantic
+cargo clippy --locked --all-targets -- -D warnings
+```
+
+PostgreSQL-specific Rust tests require their separately configured test database; the semantic Compose fixture verifies the actual Ontop/PostgreSQL publication path.

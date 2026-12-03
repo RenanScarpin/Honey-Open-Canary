@@ -3,6 +3,7 @@ use std::sync::Arc;
 
 use honey::env_or;
 use honey::live::Live;
+use honey::semantic;
 use honey::web::{Config, router};
 use tokio::signal::unix::{SignalKind, signal};
 
@@ -27,10 +28,20 @@ async fn main() -> anyhow::Result<()> {
     };
     let bind = env_or("BIND", "127.0.0.1:8373");
     let live = Live::spawn(env_or("COWRIE_LOG", "/cowrie-log/cowrie.json").into());
+    let mut app = router(cfg, live.clone());
+    let deployment = env_or("SEMANTIC_DEPLOYMENT_ID", "");
+    if !deployment.is_empty() {
+        let cfg = semantic::Config::new(
+            &env_or("TARGET_HOST", ""),
+            &deployment,
+            &env_or("SEMANTIC_ONTOP_URL", "http://127.0.0.1:8380/sparql"),
+        )?;
+        app = app.merge(semantic::router(cfg));
+    }
 
     let listener = tokio::net::TcpListener::bind(&bind).await?;
     println!("listening on {bind}");
-    axum::serve(listener, router(cfg, live.clone()))
+    axum::serve(listener, app)
         .with_graceful_shutdown(shutdown(live))
         .await?;
     Ok(())
