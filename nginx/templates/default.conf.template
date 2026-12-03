@@ -23,7 +23,7 @@ server {
 
 # ─── HTTPS ───────────────────────────────────────────────────────────────────
 
-# Target host → stats web app
+# Publication host → SPARQL and RDF resource descriptions
 server {
     listen 443 ssl http2;
     server_name ${TARGET_HOST};

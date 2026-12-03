@@ -11,6 +11,8 @@ import uuid
 
 
 # Installation-level identities remain independent of the SQL source lifecycle.
+# Cowrie remains the installed capture component in this intermediate fork.
+# Change its software seed together with facts/checker when OpenCanary is installed.
 INFRASTRUCTURE_NAMES = {
     "COWRIE_SOFTWARE_UUID": "software:installed-cowrie-v1",
     "POSTGRESQL_SOFTWARE_UUID": "software:installed-postgresql-v1",
@@ -51,7 +53,7 @@ def render_templates(host, deployment, namespace, mapping_template, facts_templa
         or not address.hostname or address.netloc != host or address.path
         or address.query or address.fragment or address.username
     ):
-        raise ValueError("Host must contain only the dashboard domain and optional port")
+        raise ValueError("Host must contain only the publication host and optional port")
     if address.port is not None and not 1 <= address.port <= 65535:
         raise ValueError("Invalid publication port")
     deployment = str(uuid.UUID(str(deployment)))
@@ -102,7 +104,7 @@ if __name__ == "__main__":
     parser.add_argument("--deployment", help="Existing deployment UUID; never rotated implicitly")
     parser.add_argument("--namespace", help="Existing source namespace UUID")
     folder = Path(__file__).resolve().parent
-    parser.add_argument("--host", help="Dashboard host; defaults to TARGET_HOST")
+    parser.add_argument("--host", help="Publication host; defaults to TARGET_HOST")
     parser.add_argument("--mapping-template", type=Path, default=folder / "mapping.ttl")
     parser.add_argument("--facts-template", type=Path, default=folder / "facts.ttl")
     parser.add_argument("--output", type=Path, default=folder / "generated/runtime")

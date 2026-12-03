@@ -24,6 +24,7 @@ dataset:
 
 # Curated installation facts: update these literals with the deployment manifests.
 # They describe installed components, independently of the sensors SQL catalog.
+# This intermediate fork still runs Cowrie; update the capture component when replaced.
 software:__COWRIE_SOFTWARE_UUID__
     a observable:Software ;
     core:name "Cowrie" ;

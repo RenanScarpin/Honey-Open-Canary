@@ -2,7 +2,7 @@
 # Obtain Let's Encrypt certificates for TARGET_HOST.
 # Run once before (or just after) starting the stack for the first time.
 #
-# Usage:  TARGET_HOST=honey.example.com CERTBOT_EMAIL=you@example.com ./scripts/init-letsencrypt.sh
+# Usage:  TARGET_HOST=canary.example.com CERTBOT_EMAIL=you@example.com ./scripts/init-letsencrypt.sh
 set -euo pipefail
 
 : "${TARGET_HOST:?Set TARGET_HOST to your public hostname}"

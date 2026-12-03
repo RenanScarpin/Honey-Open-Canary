@@ -58,6 +58,7 @@ def validate_configuration(mapping_path, facts_path, properties_path, target_hos
         raise ValueError("Dataset origin does not match the deployment")
 
     identities = infrastructure_uuids(deployment_id)
+    # Validate the installed Cowrie baseline until the OpenCanary replacement.
     for component in ["COWRIE", "POSTGRESQL", "ONTOP"]:
         software = URIRef(f"{deployment}/software/{identities[component + '_SOFTWARE_UUID']}")
         if (deployment, INFRA.hasSoftware, software) not in facts:

@@ -24,9 +24,9 @@ Cowrie listens on 2222/2223 (redirected from 22/23 via iptables). Sessions, logi
 ### 1. Clone
 
 ```bash
-git clone <repo-url> ~/honey
+git clone <fork-repo-url> ~/Honey-Open-Canary
 git clone https://github.com/OGabiruuu/honeypotOntology.git ~/honeypotOntology
-cd ~/honey
+cd ~/Honey-Open-Canary
 ```
 
 ### 2. Move your real SSH off port 22
@@ -42,13 +42,13 @@ Open a new terminal and confirm login on the new port before continuing.
 
 ### 3. Configure .env
 
-If this is a new instalation, start generating the first 2 UUIDs necessary for the semantic stack indentify this deployment uniquely. Then, copy then at `.env` along it's other configurations:
+For this fork's first installation, generate its own deployment UUID and source namespace once:
 
 ```bash
 python3 semantic/identity.py --new
 ```
 
-Then, create the file:
+Create `.env` from this fork's template and enter those UUIDs, a distinct publication hostname, and new database and reader passwords:
 
 ```bash
 cp .env.example .env
@@ -62,13 +62,16 @@ POSTGRES_DB=cowrie
 POSTGRES_USER=cowrie
 POSTGRES_PASSWORD=strong-password-here
 
-TARGET_HOST=honey.example.com
+TARGET_HOST=canary.example.com
 
 SEMANTIC_DEPLOYMENT_ID=generated-deployment-uuid
 SEMANTIC_SOURCE_NAMESPACE_UUID=generated-source-uuid
 SEMANTIC_DB_PASSWORD=strong-reader-password-here
-
 ```
+
+Configure a PostgreSQL instance/database dedicated to this fork. Keep its `.env`, JDBC properties, rendered metadata and data volumes separate from the original `honey` deployment. The checked-in test identifiers and fixture passwords are for isolated tests only.
+
+Back up the chosen UUIDs and hostname and reuse them for this fork's restarts and updates. Run `--new` only for initial setup of a separate installation/source; changing these values changes published identities. Replace `canary.example.com` in the examples below with your chosen publication hostname.
 
 ### 4. Prepare semantic publication
 
@@ -110,7 +113,7 @@ docker compose up -d --build
 ### 6. Obtain SSL certificate
 
 ```bash
-TARGET_HOST=honey.example.com CERTBOT_EMAIL=you@example.com ./scripts/init-letsencrypt.sh
+TARGET_HOST=canary.example.com CERTBOT_EMAIL=you@example.com ./scripts/init-letsencrypt.sh
 docker compose restart nginx
 ```
 
@@ -133,7 +136,7 @@ ssh root@your-server-ip    # should land in a fake shell
 After this attempt, this query should return at least one **authentication observation** (hopefully, not many bots will be atacking you at this initialization and you'll be able to see the credentials used in your attempt):
 
 ```bash
-curl 'https://honey.example.com/sparql' \
+curl 'https://canary.example.com/sparql' \
   --data-urlencode 'query@semantic/queries/authentications.rq' \
   -H 'Accept: application/sparql-results+json'
 ```
@@ -141,7 +144,7 @@ curl 'https://honey.example.com/sparql' \
 Follow a deployment resource to its RDF description, replacing DEPLOYMENT_UUID with your configured deployment UUID:
 
 ```bash
-curl -L 'https://honey.example.com/data/deployments/DEPLOYMENT_UUID' \
+curl -L 'https://canary.example.com/data/deployments/DEPLOYMENT_UUID' \
   -H 'Accept: text/turtle'
 ```
 

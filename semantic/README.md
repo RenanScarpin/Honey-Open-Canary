@@ -27,21 +27,23 @@ UCO and PROV-O are loaded through the ontology's versioned imports. The mapping 
 
 ## One-time configuration
 
-Run these commands from the honey directory. Keep the ontology repository available as its sibling honeypotOntology.
+Run these commands from the Honey-Open-Canary repository directory. Keep the ontology repository available as its sibling honeypotOntology.
 
     python3 -m venv semantic/.venv
     semantic/.venv/bin/python -m pip install -r semantic/requirements.txt
     cp semantic/ontop.properties.example semantic/ontop.properties
 
-Generate identities once for a genuinely new installation/source:
+Generate this fork's own identities once for its first installation/source:
 
     python3 semantic/identity.py --new
 
-Copy the printed SEMANTIC_DEPLOYMENT_ID and SEMANTIC_SOURCE_NAMESPACE_UUID values into the existing .env. Keep TARGET_HOST configured as the dashboard publication domain. Persist and back up these values; startup must reuse them, including after the generated volume is recreated. The additional hexadecimal namespace and dataset UUID printed by the helper are derived values for inspection, not extra settings to maintain.
+Copy the printed SEMANTIC_DEPLOYMENT_ID and SEMANTIC_SOURCE_NAMESPACE_UUID values into the existing .env. Keep TARGET_HOST configured as the publication hostname. Persist and back up these values; startup must reuse them, including after the generated volume is recreated. The additional hexadecimal namespace and dataset UUID printed by the helper are derived values for inspection, not extra settings to maintain.
+
+This fork is a separate deployment from the original honey installation. Create its .env and ontop.properties from the templates, choose a distinct persistent publication hostname, and set new database and reader passwords for its own PostgreSQL instance/database. Do not inherit the original deployment's UUIDs, JDBC credentials, rendered mapping/facts, or data volumes. The fixed UUIDs, honey.test hostname and passwords in semantic/tests are synthetic test settings and must not become installation settings.
 
 Preserve the publication domain too: changing TARGET_HOST changes complete instance IRIs despite unchanged UUIDs. Check it against the running endpoint before rerendering an existing installation; domain changes require an explicit publication migration.
 
-For an existing installation, retain its identities. The helper can print the corresponding namespace encoding and dataset UUID without rotating them:
+For updates to an already configured fork installation, retain its own identities. The helper can print the corresponding namespace encoding and dataset UUID without rotating them:
 
     python3 semantic/identity.py --deployment EXISTING_DEPLOYMENT_UUID --namespace EXISTING_SOURCE_NAMESPACE_UUID
 
@@ -49,7 +51,7 @@ The renderer fills these markers in memory without modifying either template:
 
 | Marker | Value |
 |---|---|
-| __PUBLIC_HOST__ | The dashboard host configured as TARGET_HOST, without a scheme or path. |
+| __PUBLIC_HOST__ | The publication host configured as TARGET_HOST, without a scheme or path. |
 | __DEPLOYMENT_UUID__ | Persistent installation UUID. |
 | __SOURCE_NAMESPACE_UUID__ | Persistent source lifecycle UUID, with hyphens. |
 | __SOURCE_NAMESPACE_HEX__ | The same source UUID's 32 hexadecimal digits, without hyphens. |
@@ -68,16 +70,18 @@ SoftwareFacet descriptors are inline blank nodes in facts.ttl and require no UUI
 
 These identities survive a SQL source lifecycle change within the same deployment. Their canonical names are explicit in identity.py; the script only computes UUIDs and substitutes markers. The RDF statements and literal values remain manually maintained in facts.ttl. Keep component versions aligned with their Dockerfiles/image tags and the persona name aligned with config/cowrie.cfg. PostgreSQL's declared version is its configured major series, not an asserted minor build.
 
+Cowrie 3.1.2 is still the installed capture component at this stage. Keep its software marker, canonical identity seed, configuration-checker expectation and facts aligned with the manifests. When OpenCanary is installed, update those capture-specific definitions together to describe the replacement; retain the fork's deployment identity and apply the documented source-lifecycle policy to the new source.
+
 
 Fill ontop.properties with the real JDBC host/port/database and reader password. It follows Java Properties escaping rules, including escaping literal backslashes. Keep this credential file outside version control.
 
-The same configured identities fill the dashboard host, resource IRIs, namespace literals, SQL namespace bytes, and metadata links consistently. Rendering fails on missing identities, invalid UUIDs/hosts, unknown remaining markers, or an output path that would overwrite a source template. It never generates random identities as a fallback. R2RML column placeholders such as {record_uuid} remain intact for Ontop.
+The same configured identities fill the publication host, resource IRIs, namespace literals, SQL namespace bytes, and metadata links consistently. Rendering fails on missing identities, invalid UUIDs/hosts, unknown remaining markers, or an output path that would overwrite a source template. It never generates random identities as a fallback. R2RML column placeholders such as {record_uuid} remain intact for Ontop.
 
 Normal startup writes the two final files to the semantic-rendered volume. For an optional local inspection and consistency check, render a copy using the same Compose environment:
 
     mkdir -p semantic/generated/runtime
     docker compose run --rm --build -v ./semantic/generated/runtime:/generated semantic-render
-    semantic/.venv/bin/python semantic/check_config.py --target-host YOUR_DASHBOARD_HOST
+    semantic/.venv/bin/python semantic/check_config.py --target-host YOUR_PUBLICATION_HOST
 
 Alternatively, run identity.py --render with --host, --deployment, and --namespace explicitly; it writes to semantic/generated/runtime by default. The checker's defaults point to that local directory and the manually maintained semantic/ontop.properties. No database connection is needed for the check.
 
@@ -116,7 +120,7 @@ The role setup is an optional Compose profile. Normal endpoint startup has no de
     docker compose up -d --build ontop
     docker compose up -d --build nginx
 
-PostgreSQL remains on loopback. Ontop listens on 127.0.0.1:8380; Nginx exposes /sparql on the existing dashboard domain, without a reCAPTCHA requirement. Missing manual configuration files fail the bind mounts rather than being created as directories.
+PostgreSQL remains on loopback. Ontop listens on 127.0.0.1:8380; Nginx exposes /sparql on the existing publication domain, without a reCAPTCHA requirement. Missing manual configuration files fail the bind mounts rather than being created as directories.
 
 After editing templates or identity settings, explicitly render and recreate the endpoint:
 
@@ -146,7 +150,7 @@ The calculation is written directly in the SELECT expressions inside mapping.ttl
 | Session observation | observation:session-state-v1:public.sessions:id:bpchar:{id} |
 | Session context | session-v1:public.sessions:id:bpchar:{id} |
 
-The expanded mapping preserves these original identities. Additional queries expose their exact canonical inputs as *_name columns and scope additional report identities to versioned interpretation rules. See [mapping-coverage.md](mapping-coverage.md) for table coverage, resource paths, and interpretation limits.
+The capture mapping preserves these original identity rules within each configured source namespace. Additional queries expose their exact canonical inputs as *_name columns and scope additional report identities to versioned interpretation rules. See [mapping-coverage.md](mapping-coverage.md) for table coverage, resource paths, and interpretation limits.
 
 Locators use locator-v1:public.auth:id:int4:{id} and locator-v1:public.sessions:id:bpchar:{id}. Integer keys use decimal text. PostgreSQL CHAR-to-text conversion removes type padding; no additional trimming, case folding, or Unicode normalization is applied. A fixed prefix followed by one final key has unambiguous boundaries.
 
@@ -168,10 +172,10 @@ The PostgreSQL-specific UUID expressions may be treated as black-box logical tab
 
 ## Querying
 
-Run from honey, replacing the host:
+Run from the fork repository, replacing the publication host:
 
-    curl --get 'https://YOUR_DASHBOARD_HOST/sparql' --data-urlencode 'query=ASK {}' -H 'Accept: application/sparql-results+json'
-    curl 'https://YOUR_DASHBOARD_HOST/sparql' --data-urlencode 'query@semantic/queries/authentications.rq' -H 'Accept: application/sparql-results+json'
+    curl --get 'https://YOUR_PUBLICATION_HOST/sparql' --data-urlencode 'query=ASK {}' -H 'Accept: application/sparql-results+json'
+    curl 'https://YOUR_PUBLICATION_HOST/sparql' --data-urlencode 'query@semantic/queries/authentications.rq' -H 'Accept: application/sparql-results+json'
 
 The queries directory also includes traceability, accepted sessions, and shared credentials. The cross-deployment query requires a future federator with two independent sources; this endpoint does not create that federation.
 
@@ -199,9 +203,9 @@ Descriptions contain the resource's outgoing triples and all outgoing triples of
 Turtle (text/turtle) is the default. JSON-LD (application/ld+json) is selected using Accept, including quality weights, wildcards and explicit exclusions. Ontop serializes both formats; Rust forwards the RDF body. The Ontop image includes a pinned full Temurin 11.0.30 runtime because its reduced upstream runtime omits java.net.http, required by the bundled JSON-LD writer. Ontop remains at version 5.5.0.
 
 ```bash
-curl -L 'https://YOUR_DASHBOARD_HOST/data/deployments/DEPLOYMENT_UUID' \
+curl -L 'https://YOUR_PUBLICATION_HOST/data/deployments/DEPLOYMENT_UUID' \
   -H 'Accept: text/turtle'
-curl -L 'https://YOUR_DASHBOARD_HOST/data/deployments/DEPLOYMENT_UUID/software/SOFTWARE_UUID' \
+curl -L 'https://YOUR_PUBLICATION_HOST/data/deployments/DEPLOYMENT_UUID/software/SOFTWARE_UUID' \
   -H 'Accept: application/ld+json'
 ```
 
@@ -218,13 +222,13 @@ The existing Nginx forwarding covers /data/; /sparql is routed directly to Ontop
 
 ## Isolated tests
 
-Run from the parent project directory:
+Run from the Honey-Open-Canary repository directory:
 
-    honey/semantic/.venv/bin/python honey/semantic/dependencies.py --offline
-    honey/semantic/.venv/bin/python -m unittest discover -s honey/semantic/tests -p test_contract.py -v
-    honey/semantic/.venv/bin/python honey/semantic/tests/configure.py
-    docker compose -f honey/semantic/tests/compose.yml up -d --build --wait
-    env HONEY_SEMANTIC_INTEGRATION=1 honey/semantic/.venv/bin/python -m unittest discover -s honey/semantic/tests -p test_endpoint.py -v
+    semantic/.venv/bin/python semantic/dependencies.py --offline
+    semantic/.venv/bin/python -m unittest discover -s semantic/tests -p test_contract.py -v
+    semantic/.venv/bin/python semantic/tests/configure.py
+    docker compose -f semantic/tests/compose.yml up -d --build --wait
+    env HONEY_SEMANTIC_INTEGRATION=1 semantic/.venv/bin/python -m unittest discover -s semantic/tests -p test_endpoint.py -v
 
 On a fresh checkout, install the two development requirements and run dependency preparation without --offline first.
 
@@ -234,7 +238,7 @@ Tests exercise unchanged templates, repeatable rendering, invalid/unfilled input
 
 Stop and remove the synthetic fixture when finished:
 
-    docker compose -f honey/semantic/tests/compose.yml down --volumes
+    docker compose -f semantic/tests/compose.yml down --volumes
 
 Rust HTTP tests use a synthetic Ontop server to verify resource descriptions and that removed dashboard routes return 404. Binary startup tests verify that missing or invalid publication settings are rejected before binding:
 

@@ -140,7 +140,7 @@ The true branch is justified for the inspected producers: the live adapter assig
 
 ## Updating an existing installation
 
-Run from honey after installing the updated files. Keep the existing deployment/source UUIDs and configured reader password:
+Run from the fork repository after installing the updated files. Keep this fork's existing deployment/source UUIDs and configured reader password:
 
 Verify that TARGET_HOST matches the publication base already used by the resource IRIs. A domain change alters those IRIs even when every UUID remains the same; handle it as an explicit publication migration before using the update commands.
 
