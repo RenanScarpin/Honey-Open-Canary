@@ -8,6 +8,8 @@ SELECT length(:'semantic_password') > 0 AS password_supplied \gset
 \endif
 
 -- Administrative access setup only: no tables, schemas, functions, or extensions are changed.
+BEGIN;
+
 SELECT 'CREATE ROLE honey_semantic LOGIN'
 WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'honey_semantic')
 \gexec
@@ -19,9 +21,10 @@ ALTER ROLE honey_semantic SET statement_timeout = '15s';
 ALTER ROLE honey_semantic SET lock_timeout = '3s';
 GRANT CONNECT ON DATABASE :"db" TO honey_semantic;
 GRANT USAGE ON SCHEMA public TO honey_semantic;
+-- Reset the dedicated reader's table grants, including grants from older mappings.
+-- This also works when previously published tables no longer exist.
+REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM honey_semantic;
 GRANT SELECT ON public.auth, public.sessions, public.clients,
-    public.input, public.ttylog, public.downloads, public.keyfingerprints,
-    public.ip_geo_cache TO honey_semantic;
+    public.input, public.ttylog, public.downloads, public.keyfingerprints TO honey_semantic;
 
--- Retire earlier catalog/analytical grants, including existing installations.
-REVOKE SELECT ON public.sensors, public.campaign_events FROM honey_semantic;
+COMMIT;

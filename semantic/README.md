@@ -107,9 +107,9 @@ Provision the dedicated database reader explicitly before the first endpoint sta
 
     docker compose --profile semantic-admin run --rm semantic-db-init
 
-Set SEMANTIC_DB_PASSWORD for this administrative command, and enter the same reader password in ontop.properties. The command grants SELECT explicitly on the eight mapped tables: auth, sessions, clients, input, ttylog, downloads, keyfingerprints and ip_geo_cache. Default transactions are read-only, with a 15-second statement timeout and a 3-second lock timeout. It creates/configures only the dedicated role and grants; it does not migrate capture schema objects. A reused role must not carry unrelated privileges. The script explicitly revokes the previous SELECT grants on sensors and campaign_events.
+Set SEMANTIC_DB_PASSWORD for this administrative command, and enter the same reader password in ontop.properties. The command grants SELECT explicitly on the seven mapped tables: auth, sessions, clients, input, ttylog, downloads and keyfingerprints. Default transactions are read-only, with a 15-second statement timeout and a 3-second lock timeout. It creates/configures only the dedicated role and grants; it does not migrate capture schema objects. A reused role must not carry unrelated privileges. Within one transaction, the script resets the dedicated reader's table privileges in public and then applies the seven SELECT grants. This revokes grants from earlier mappings even if retired tables remain, and also works on a fresh schema where they do not exist.
 
-Existing installations adopting the expanded mapping must rerun this administrative command before rendering the mapping and recreating Ontop. Keep the existing identity settings and reader password.
+Existing installations adopting the reduced capture-only mapping must rerun this administrative command before rendering the mapping and recreating Ontop. Keep the existing identity settings and reader password.
 
 The role setup is an optional Compose profile. Normal endpoint startup has no dependency on this administrative service. It waits for semantic-render to finish substituting the configured identities before loading the final files.
 
@@ -133,7 +133,7 @@ The installation IRI is:
 
     https://PUBLIC_HOST/data/deployments/DEPLOYMENT_UUID
 
-Named resources use /datasets/{uuid}, /records/{uuid}, /observations/{uuid}, /sessions/{uuid}, /objects/{uuid}, /artifacts/{uuid}, /hashes/{uuid}, /results/{uuid}, /software/{uuid}, or /environments/{uuid}. UUIDv8 uses SHA-256(namespace UUID bytes + canonical UTF-8 name), retains the first 16 bytes, and sets version 8 and RFC variant bits, following RFC 9562 Appendix B.2.
+Named resources use /datasets/{uuid}, /records/{uuid}, /observations/{uuid}, /sessions/{uuid}, /objects/{uuid}, /artifacts/{uuid}, /hashes/{uuid}, /software/{uuid}, or /environments/{uuid}. UUIDv8 uses SHA-256(namespace UUID bytes + canonical UTF-8 name), retains the first 16 bytes, and sets version 8 and RFC variant bits, following RFC 9562 Appendix B.2.
 
 The calculation is written directly in the SELECT expressions inside mapping.ttl. No SQL helper function is installed. The original source names remain:
 
@@ -156,9 +156,9 @@ Authentication observations expose stored usernames, passwords, timestamps, and 
 
 Session state observations expose available start/end times, separate records, and a shared session context. Matching keys or credentials across sources do not establish shared sessions or actors. Distinct source records with equal contents retain distinct identities.
 
-Additional session reports expose available source-address context, stored protocol labels, client banners and safely decoded terminal dimensions. Stored protocol labels can contain historical defaults. Fingerprints and captured files/recordings remain separate descriptions, with UCO facets for their known characteristics. Country and ASN cache results use independent identities and cache-write time; PROV-O links their SQL-derived descriptions to their source records without inventing lookup activities or original providers.
+Additional session reports expose available source-address context, stored protocol labels, client banners and safely decoded terminal dimensions. Stored protocol labels can contain historical defaults. Fingerprints and captured files/recordings remain separate descriptions, with UCO facets for their known characteristics.
 
-Input true identifies command submission under the current producers, not successful execution. False/NULL input rows remain generic event observations without command text or an interpreted outcome. Campaign data is excluded from semantic publication until the analytical vocabulary is stabilized. See the coverage guide for all remaining gaps.
+Input true identifies command submission under the current producers, not successful execution. False/NULL input rows remain generic event observations without command text or an interpreted outcome. GeoIP and campaign tables are excluded from the fork schema and mappings. Existing tables are not dropped automatically, and reader provisioning removes their direct table grants. See the coverage guide for all remaining gaps.
 
 Internal UCO facets are blank nodes. SQL maps use matching `rr:column` maps with `rr:termType rr:BlankNode` on subjects and objects. The canonical `*_facet_name` values include the persistent source namespace; no facet UUID/hash expressions are evaluated. Column maps avoid the template-hashing path that can require pgcrypto when Ontop 5.5.0 combines heterogeneous blank-node results. These labels are local implementation details, not portable identifiers. Keep a complete characteristic traversal inside one source request or SERVICE block. Existing example queries use property paths and continue to return principal resources or values.
 
@@ -175,7 +175,7 @@ Run from honey, replacing the host:
 
 The queries directory also includes traceability, accepted sessions, and shared credentials. The cross-deployment query requires a future federator with two independent sources; this endpoint does not create that federation.
 
-infrastructure.rq lists the curated software versions and presented environment; commands.rq lists known command submissions; captured-files.rq shows reported artifacts, storage paths, URLs and valid hashes; geoip.rq joins session addresses to available country/ASN results.
+infrastructure.rq lists the curated software versions and presented environment; commands.rq lists known command submissions; captured-files.rq shows reported artifacts, storage paths, URLs and valid hashes; network-context.rq follows sessions to their captured source-address descriptions without enrichment.
 
 ## Resource descriptions
 
@@ -190,7 +190,7 @@ The four GET routes are:
 | deployments/{deployment}/{kind}/{uuid} | 303 to that resource's /description. |
 | deployments/{deployment}/{kind}/{uuid}/description | RDF description of that resource. |
 
-Supported kinds are datasets, records, observations, sessions, objects, artifacts, hashes, results, software and environments. The configured deployment and canonical lowercase UUID syntax are checked before querying. Retired facets paths and unsupported kinds return 404. Redirects use the configured HTTPS publication domain, independently of request Host headers or query parameters.
+Published resource kinds are datasets, records, observations, sessions, objects, artifacts, hashes, software and environments. The generic description handler still recognizes the results path family, but this mapping emits no result resources; retired result IRIs return 404 when no subject triples remain. The configured deployment and canonical lowercase UUID syntax are checked before querying. Retired facets paths and unsupported kinds return 404. Redirects use the configured HTTPS publication domain, independently of request Host headers or query parameters.
 
 A fixed ASK query checks for currently available subject triples before either redirecting or requesting a description. Missing descriptions return 404; this is not an ontological assertion of nonexistence. Backend failures and invalid responses return 502, timeouts return 504, and unsupported formats return 406. GET routes also support HEAD. Responses use Cache-Control: no-store and Vary: Accept.
 
@@ -228,9 +228,9 @@ Run from the parent project directory:
 
 On a fresh checkout, install the two development requirements and run dependency preparation without --offline first.
 
-The fixture runs the production renderer with fixed synthetic identifiers and the actual versioned templates. It does not construct mapping rules or alter production files. Its JDBC properties are written explicitly in tests/ontop.properties. The fixture also runs the real honey-web binary against Ontop and checks every published resource kind, 303/404/406/405 behavior, HEAD, and equivalent Turtle/JSON-LD graphs including blank-node facets. The isolated Nginx serves HTTPS on 127.0.0.1:18443 with the honey.test Host header and a self-signed certificate; only the synthetic test client disables certificate verification.
+The fixture runs the production renderer with fixed synthetic identifiers and the actual versioned templates. It does not construct mapping rules or alter production files. Its JDBC properties are written explicitly in tests/ontop.properties. The fixture also runs the real honey-web binary against Ontop and checks every local instance IRI appearing as a subject or object, 303/404/406/405 behavior, HEAD, and equivalent Turtle/JSON-LD graphs including blank-node facets. The isolated Nginx serves HTTPS on 127.0.0.1:18443 with the honey.test Host header and a self-signed certificate; only the synthetic test client disables certificate verification.
 
-Tests exercise unchanged templates, repeatable rendering, invalid/unfilled inputs, the template SQL against the RFC UUID vector and an independent Python calculation, read-only privileges, null/empty fields, traceability, current-state identity, imported outcome individuals without repeated facts, and superclass inference from the ontology. The fixture uses the production schema with synthetic data for the eight published tables, excluded sensor/campaign rows and an unrelated table that the reader cannot access. Extended checks cover conservative input, typed file hashes, partial recordings/fingerprints, terminal truncation, address/GeoIP joins, curated infrastructure metadata, blank-node facet links and Turtle export, and exclusion of sensor/campaign SQL data, including denied reader access to both tables.
+Tests exercise unchanged templates, repeatable rendering, invalid/unfilled inputs, the template SQL against the RFC UUID vector and an independent Python calculation, read-only privileges, null/empty fields, traceability, current-state identity, imported outcome individuals without repeated facts, and superclass inference from the ontology. The fixture uses the production schema with synthetic data for the seven published tables, excluded sensor rows, and an unrelated table that the reader cannot access. Extended checks cover conservative input, typed file hashes, partial recordings/fingerprints, terminal truncation, session/source-address paths, curated infrastructure metadata, blank-node facet links and Turtle export, exact capture-only reader privileges, and absence of enrichment/analytical results. Reprovisioning tests verify that stale table grants are removed while existing rows remain intact.
 
 Stop and remove the synthetic fixture when finished:
 

@@ -5,8 +5,6 @@
 @prefix core: <https://ontology.unifiedcyberontology.org/uco/core/> .
 @prefix observable: <https://ontology.unifiedcyberontology.org/uco/observable/> .
 @prefix types: <https://ontology.unifiedcyberontology.org/uco/types/> .
-@prefix enrich: <https://example.org/honeypot/enrichment/> .
-@prefix prov: <http://www.w3.org/ns/prov#> .
 @prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
 @prefix map: <urn:honey:mapping:> .
 @prefix deployment: <https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__> .
@@ -115,7 +113,7 @@ map:sessionContext
         rr:predicate inter:sessionAtDeployment ; rr:object deployment:
     ] .
 
-# Additional source records, reports, objects, and current enrichment results.
+# Additional capture source records, reports, and objects.
 
 map:clientRecord
     a rr:TriplesMap ;
@@ -468,105 +466,6 @@ map:requestedURLFacet
     ] ;
     rr:predicateObjectMap [
         rr:predicate observable:fullValue ; rr:objectMap [ rr:column "url_value" ; rr:datatype xsd:string ]
-    ] .
-
-map:geoCacheRecord
-    a rr:TriplesMap ;
-    rr:logicalTable map:extensionGeoCacheSQL ;
-    rr:subjectMap [
-        rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/records/{record_uuid}" ;
-        rr:class evidence:SourceRecord
-    ] ;
-    rr:predicateObjectMap [
-        rr:predicate evidence:inSourceDataset ; rr:object dataset:
-    ], [
-        rr:predicate evidence:recordLocator ; rr:objectMap [ rr:column "locator" ; rr:datatype xsd:string ]
-    ], [
-        rr:predicate evidence:localIdentifier ; rr:objectMap [ rr:column "local_id" ; rr:datatype xsd:string ]
-    ] .
-
-map:countryEnrichment
-    a rr:TriplesMap ;
-    rr:logicalTable map:extensionGeoCacheSQL ;
-    rr:subjectMap [
-        rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/results/{country_result_uuid}" ;
-        rr:class enrich:CountryEnrichmentResult
-    ] ;
-    rr:predicateObjectMap [
-        rr:predicate enrich:enrichesObject ; rr:objectMap [ rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/objects/{address_uuid}" ]
-    ], [
-        rr:predicate enrich:cacheRecordedAtTime ; rr:objectMap [ rr:column "cache_recorded_at" ; rr:datatype xsd:dateTime ]
-    ], [
-        rr:predicate prov:wasDerivedFrom ; rr:objectMap [ rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/records/{record_uuid}" ]
-    ], [
-        rr:predicate enrich:countryCode ; rr:objectMap [ rr:column "country_code" ; rr:datatype xsd:string ]
-    ], [
-        rr:predicate enrich:countryName ; rr:objectMap [ rr:column "country_name" ; rr:datatype xsd:string ]
-    ] .
-
-map:asnEnrichment
-    a rr:TriplesMap ;
-    rr:logicalTable map:extensionGeoCacheSQL ;
-    rr:subjectMap [
-        rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/results/{asn_result_uuid}" ;
-        rr:class enrich:ASNEnrichmentResult
-    ] ;
-    rr:predicateObjectMap [
-        rr:predicate enrich:enrichesObject ; rr:objectMap [ rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/objects/{address_uuid}" ]
-    ], [
-        rr:predicate enrich:cacheRecordedAtTime ; rr:objectMap [ rr:column "cache_recorded_at" ; rr:datatype xsd:dateTime ]
-    ], [
-        rr:predicate prov:wasDerivedFrom ; rr:objectMap [ rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/records/{record_uuid}" ]
-    ], [
-        rr:predicate enrich:asnOrganizationName ; rr:objectMap [ rr:column "asn_organization_name" ; rr:datatype xsd:string ]
-    ], [
-        rr:predicate enrich:autonomousSystem ; rr:objectMap [ rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/objects/{autonomous_system_uuid}" ]
-    ] .
-
-map:ipAddressFromGeoCache
-    a rr:TriplesMap ;
-    rr:logicalTable map:extensionGeoCacheSQL ;
-    rr:subjectMap [
-        rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/objects/{address_uuid}"
-    ] ;
-    rr:predicateObjectMap [
-        rr:predicate rdf:type ; rr:objectMap [ rr:column "address_class" ; rr:termType rr:IRI ]
-    ], [
-        rr:predicate core:hasFacet ; rr:objectMap [ rr:column "address_facet_name" ; rr:termType rr:BlankNode ]
-    ] .
-
-map:ipAddressFacetFromGeoCache
-    a rr:TriplesMap ;
-    rr:logicalTable map:extensionGeoCacheSQL ;
-    rr:subjectMap [
-        rr:column "address_facet_name" ; rr:termType rr:BlankNode
-    ] ;
-    rr:predicateObjectMap [
-        rr:predicate rdf:type ; rr:objectMap [ rr:column "address_facet_class" ; rr:termType rr:IRI ]
-    ], [
-        rr:predicate observable:addressValue ; rr:objectMap [ rr:column "address_value" ; rr:datatype xsd:string ]
-    ] .
-
-map:autonomousSystem
-    a rr:TriplesMap ;
-    rr:logicalTable map:extensionGeoCacheSQL ;
-    rr:subjectMap [
-        rr:template "https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__/objects/{autonomous_system_uuid}" ;
-        rr:class observable:AutonomousSystem
-    ] ;
-    rr:predicateObjectMap [
-        rr:predicate core:hasFacet ; rr:objectMap [ rr:column "autonomous_system_facet_name" ; rr:termType rr:BlankNode ]
-    ] .
-
-map:autonomousSystemFacet
-    a rr:TriplesMap ;
-    rr:logicalTable map:extensionGeoCacheSQL ;
-    rr:subjectMap [
-        rr:column "autonomous_system_facet_name" ; rr:termType rr:BlankNode ;
-        rr:class observable:AutonomousSystemFacet
-    ] ;
-    rr:predicateObjectMap [
-        rr:predicate observable:number ; rr:objectMap [ rr:column "asn_number" ; rr:datatype xsd:integer ]
     ] .
 
 map:inputRecord
@@ -974,65 +873,6 @@ SELECT hashes.*,
      substr(url_hash, 14, 3) || '-' ||
      substr('89ab', ((('x' || substr(url_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
      substr(url_hash, 18, 3) || '-' || substr(url_hash, 21, 12)) AS url_uuid
-FROM hashes
-""" .
-
-# Independent current country/ASN descriptions derive from cache records. No invented original source or lookup time.
-map:extensionGeoCacheSQL rr:sqlQuery """
-WITH source_values AS (
-    SELECT g.ip AS local_id,
-        'locator-v1:public.ip_geo_cache:ip:varchar:' || g.ip::text AS locator,
-        g.ip AS address_value,
-        CASE WHEN pg_input_is_valid(g.ip, 'inet') AND position('/' in g.ip) = 0 THEN CASE family(g.ip::inet) WHEN 4 THEN 'https://ontology.unifiedcyberontology.org/uco/observable/IPv4Address' WHEN 6 THEN 'https://ontology.unifiedcyberontology.org/uco/observable/IPv6Address' END END AS address_class,
-        CASE WHEN pg_input_is_valid(g.ip, 'inet') AND position('/' in g.ip) = 0 THEN CASE family(g.ip::inet) WHEN 4 THEN 'https://ontology.unifiedcyberontology.org/uco/observable/IPv4AddressFacet' WHEN 6 THEN 'https://ontology.unifiedcyberontology.org/uco/observable/IPv6AddressFacet' END END AS address_facet_class,
-        g.country_iso::text AS country_code,
-        g.country_name,
-        g.asn AS asn_number,
-        g.asn_org AS asn_organization_name,
-        g.looked_up_at AS cache_recorded_at,
-        'record-v1:public.ip_geo_cache:ip:varchar:' || g.ip::text AS record_name,
-        CASE WHEN NULLIF(g.country_iso::text, '') IS NOT NULL OR NULLIF(g.country_name, '') IS NOT NULL THEN 'enrichment:country-current-v1:public.ip_geo_cache:ip:varchar:' || g.ip END AS country_result_name,
-        CASE WHEN g.asn IS NOT NULL OR NULLIF(g.asn_org, '') IS NOT NULL THEN 'enrichment:asn-current-v1:public.ip_geo_cache:ip:varchar:' || g.ip END AS asn_result_name,
-        CASE WHEN pg_input_is_valid(g.ip, 'inet') AND position('/' in g.ip) = 0 THEN 'ip-address-v1:literal:text:' || g.ip END AS address_name,
-        CASE WHEN pg_input_is_valid(g.ip, 'inet') AND position('/' in g.ip) = 0 THEN '__SOURCE_NAMESPACE_UUID__:ip-address-facet-v1:literal:text:' || g.ip END AS address_facet_name,
-        CASE WHEN g.asn >= 0 THEN 'autonomous-system-v1:public.ip_geo_cache:ip:varchar:' || octet_length(convert_to(g.ip, 'UTF8'))::text || ':' || g.ip || ':asn:int4:' || g.asn::text END AS autonomous_system_name,
-        CASE WHEN g.asn >= 0 THEN '__SOURCE_NAMESPACE_UUID__:autonomous-system-facet-v1:public.ip_geo_cache:ip:varchar:' || octet_length(convert_to(g.ip, 'UTF8'))::text || ':' || g.ip || ':asn:int4:' || g.asn::text END AS autonomous_system_facet_name
-    FROM public.ip_geo_cache g
-), hashes AS (
-    SELECT source_values.*,
-        encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
-            convert_to(record_name, 'UTF8')), 'hex') AS record_hash,
-        encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
-            convert_to(country_result_name, 'UTF8')), 'hex') AS country_result_hash,
-        encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
-            convert_to(asn_result_name, 'UTF8')), 'hex') AS asn_result_hash,
-        encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
-            convert_to(address_name, 'UTF8')), 'hex') AS address_hash,
-        encode(sha256(decode('__SOURCE_NAMESPACE_HEX__', 'hex') ||
-            convert_to(autonomous_system_name, 'UTF8')), 'hex') AS autonomous_system_hash
-    FROM source_values
-)
-SELECT hashes.*,
-    (substr(record_hash, 1, 8) || '-' || substr(record_hash, 9, 4) || '-8' ||
-     substr(record_hash, 14, 3) || '-' ||
-     substr('89ab', ((('x' || substr(record_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
-     substr(record_hash, 18, 3) || '-' || substr(record_hash, 21, 12)) AS record_uuid,
-    (substr(country_result_hash, 1, 8) || '-' || substr(country_result_hash, 9, 4) || '-8' ||
-     substr(country_result_hash, 14, 3) || '-' ||
-     substr('89ab', ((('x' || substr(country_result_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
-     substr(country_result_hash, 18, 3) || '-' || substr(country_result_hash, 21, 12)) AS country_result_uuid,
-    (substr(asn_result_hash, 1, 8) || '-' || substr(asn_result_hash, 9, 4) || '-8' ||
-     substr(asn_result_hash, 14, 3) || '-' ||
-     substr('89ab', ((('x' || substr(asn_result_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
-     substr(asn_result_hash, 18, 3) || '-' || substr(asn_result_hash, 21, 12)) AS asn_result_uuid,
-    (substr(address_hash, 1, 8) || '-' || substr(address_hash, 9, 4) || '-8' ||
-     substr(address_hash, 14, 3) || '-' ||
-     substr('89ab', ((('x' || substr(address_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
-     substr(address_hash, 18, 3) || '-' || substr(address_hash, 21, 12)) AS address_uuid,
-    (substr(autonomous_system_hash, 1, 8) || '-' || substr(autonomous_system_hash, 9, 4) || '-8' ||
-     substr(autonomous_system_hash, 14, 3) || '-' ||
-     substr('89ab', ((('x' || substr(autonomous_system_hash, 17, 1))::bit(4)::integer & 3) + 1), 1) ||
-     substr(autonomous_system_hash, 18, 3) || '-' || substr(autonomous_system_hash, 21, 12)) AS autonomous_system_uuid
 FROM hashes
 """ .
 

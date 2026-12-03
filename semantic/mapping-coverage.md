@@ -1,8 +1,8 @@
 # Mapping coverage and interpretation
 
-[mapping.ttl](mapping.ttl) is the authoritative, manually maintained R2RML template. It contains 38 TriplesMaps and 11 SQL logical tables publishing eight of the ten existing source tables. Identity/publication markers are substituted at startup; semantic assertions remain manually authored in mapping.ttl and facts.ttl.
+[mapping.ttl](mapping.ttl) is the authoritative, manually maintained R2RML template. It contains 31 TriplesMaps and 10 SQL logical tables publishing seven of the eight capture tables. Identity/publication markers are substituted at startup; semantic assertions remain manually authored in mapping.ttl and facts.ttl.
 
-The implementation uses existing ontology terms. The producers, capture schema and ontology vocabulary are unchanged; the provisional facet publication policy is documented separately. The renderer computes the additional installation-level UUIDs without generating RDF rules. The administrative reader script grants SELECT explicitly on the eight mapped tables and revokes the former sensors/campaign_events grants.
+The implementation uses existing ontology terms. The capture producers and ontology vocabulary are unchanged; the provisional facet publication policy is documented separately. The renderer computes the additional installation-level UUIDs without generating RDF rules. The administrative reader script resets the dedicated reader's table privileges in public and grants SELECT only on the seven mapped tables. Retired GeoIP and campaign tables are no longer created or queried; existing tables are not dropped automatically.
 
 ## Table coverage
 
@@ -16,8 +16,6 @@ The implementation uses existing ontology terms. The producers, capture schema a
 | ttylog | TerminalRecordingObservation, TerminalRecording/CapturedFile, and a file-path facet. | No stored timestamp, duration, size, digest, completeness, or availability guarantee. |
 | downloads | File-context report with independently justified FileCaptureObservation/FileTransferObservation types; file, URL, source, and valid digest descriptors. | No invented transfer outcome, content origin, malware classification, or availability guarantee. |
 | keyfingerprints | ClientAttributeObservation, presentedUsername, and ProtocolFingerprint. | No acceptance, ownership, full key, event timestamp, or fingerprint digest algorithm. |
-| ip_geo_cache | Independent CountryEnrichmentResult/ASNEnrichmentResult, IP subject, and reported AS descriptor. | Cache time is not lookup time; original source, provider, edition, and field-level history are absent. |
-| campaign_events | Excluded from semantic publication and reader access. | Deferred until the analytical vocabulary is stabilized. |
 
 ## Curated infrastructure facts
 
@@ -35,8 +33,6 @@ The mapping reuses these imported vocabulary prefixes:
 @prefix core: <https://ontology.unifiedcyberontology.org/uco/core/> .
 @prefix observable: <https://ontology.unifiedcyberontology.org/uco/observable/> .
 @prefix types: <https://ontology.unifiedcyberontology.org/uco/types/> .
-@prefix enrich: <https://example.org/honeypot/enrichment/> .
-@prefix prov: <http://www.w3.org/ns/prov#> .
 @prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
 ```
 
@@ -51,20 +47,19 @@ Resource template suffixes used by the mapping:
 | record_uuid, client_record_uuid | /records/{column} |
 | observation_uuid | /observations/{observation_uuid} |
 | session_uuid | /sessions/{session_uuid} |
-| connection_uuid, address_uuid, fingerprint_uuid, url_uuid, autonomous_system_uuid | /objects/{column} |
+| connection_uuid, address_uuid, fingerprint_uuid, url_uuid | /objects/{column} |
 | artifact_uuid | /artifacts/{artifact_uuid} |
 | hash_uuid | /hashes/{hash_uuid} |
-| country_result_uuid, asn_result_uuid | /results/{column} |
 
 Each suffix is prefixed with `https://__PUBLIC_HOST__/data/deployments/__DEPLOYMENT_UUID__`; `{column}` denotes the actual UUID column placeholder. A NULL UUID suppresses the corresponding R2RML term; do not concatenate NULL UUIDs into partial IRIs.
 
 Named resources reuse the existing UUIDv8 algorithm and namespace marker. Exact canonical inputs are explicit `*_name` columns, with `*_hash` and `*_uuid` inspection columns. Use final UUIDs for IRIs. Existing record/session names are preserved; additional reports have separate versioned rules. Startup uses the same markers and identity.py renderer.
 
-Internal facets use `rr:column "column" ; rr:termType rr:BlankNode`, where `column` is the appropriate canonical `*_facet_name`. Each value starts with `__SOURCE_NAMESPACE_UUID__:` followed by the documented facet rule and key. Their subject/object column maps match, including address facets described by both sessions and the GeoIP cache. NULL canonical names suppress both links and descriptors. They require no facet hash/UUID calculations. Column-valued blank nodes avoid the template-hashing dependency on pgcrypto observed in Ontop 5.5.0 for mixed facet queries. Turtle facts use inline blank nodes for SoftwareFacet.
+Internal facets use `rr:column "column" ; rr:termType rr:BlankNode`, where `column` is the appropriate canonical `*_facet_name`. Each value starts with `__SOURCE_NAMESPACE_UUID__:` followed by the documented facet rule and key. Their subject/object column maps match, including source-address facets described by sessions. NULL canonical names suppress both links and descriptors. They require no facet hash/UUID calculations. Column-valued blank nodes avoid the template-hashing dependency on pgcrypto observed in Ontop 5.5.0 for mixed facet queries. Turtle facts use inline blank nodes for SoftwareFacet.
 
 The former /facets/{uuid} instance IRIs are no longer emitted. Retrieve characteristics through the unchanged parent IRI and complete property path in one source request or SERVICE block; blank-node labels are not stable references between responses. Do not share a facet across distinct parents merely because values match: UCO core:hasFacet is inverse-functional. Facet classes/properties remain unchanged. Independently referenced facets may use IRIs, but none currently require them. This provisional profile differs from the original UCO 1.5.0 validation shapes' IRI requirement; no SHACL is implemented or executed.
 
-Address descriptions share identity only for the exact stored address string within this source namespace; this does not merge actors or connections. No IP normalization is applied. Connections are session-scoped. AS descriptors are scoped to the cache row and AS number; the composite encoding length-prefixes the UTF-8 IP key. Capture/recording identities remain separate even when paths or digests match.
+Address descriptions share identity only for the exact stored address string within this source namespace; this does not merge actors or connections. No IP normalization is applied. Connections are session-scoped. Capture/recording identities remain separate even when paths or digests match.
 
 ## Logical-table contracts
 
@@ -128,21 +123,6 @@ SHA256 follows the inspected Cowrie 3.1.2 producer, which computes hashlib.sha25
 
 The documented source prefixes justify redirection/stdin/scp/sftp mechanisms and explicit redirection/SCP target paths. Do not infer a target path from a generic SFTP filename or an execution/transfer outcome from NULL fields.
 
-### map:extensionGeoCacheSQL
-
-Publish the cache SourceRecord and available address/facet using the network-query address recipe. Publish independent result resources:
-
-| Result | Type | Properties |
-|---|---|---|
-| country_result_uuid | enrich:CountryEnrichmentResult | country_code -> enrich:countryCode; country_name -> enrich:countryName |
-| asn_result_uuid | enrich:ASNEnrichmentResult | asn_organization_name -> enrich:asnOrganizationName; autonomous_system_uuid -> enrich:autonomousSystem |
-
-Both results link to the available address with enrich:enrichesObject. Map `cache_recorded_at` to enrich:cacheRecordedAtTime (`xsd:dateTime`). Use prov:wasDerivedFrom to the cache record: this SQL-to-RDF description is derived directly from that row, without identifying an external lookup activity, original reference source, or responsible agent.
-
-Type the AS descriptor as observable:AutonomousSystem, attach its AutonomousSystemFacet through core:hasFacet, and map `asn_number` to observable:number (`xsd:integer`). Missing/negative numbers create no AS descriptor; organization-only ASN reports remain possible. Country/organization values use xsd:string.
-
-Do not apply evidence:supportedByRecord or observedAtDeployment to derived results: their domains infer Observation typing. Do not substitute the cache for enrich:lookupSource, use cache time as lookedUpAtTime, or infer supporting capture observations from matching addresses alone.
-
 ### map:extensionInputSQL
 
 This is the accepted conservative contract for the current producers:
@@ -170,7 +150,7 @@ docker compose run --rm --build --no-deps semantic-render
 docker compose up -d --no-deps --force-recreate --wait ontop
 ```
 
-These update commands assume PostgreSQL is already healthy and avoid recreating dependency services. The administrative command applies the explicit SELECT grants. Rendering replaces identity markers in the static template; recreating Ontop loads the complete mapping. No capture schema migration or producer change is needed. New installations use the normal setup sequence.
+These update commands assume PostgreSQL is already healthy and avoid recreating dependency services. The administrative command atomically resets table privileges and applies the explicit SELECT grants. This removes any direct grants retained from earlier mappings without requiring their tables to exist. Rendering replaces identity markers in the static template; recreating Ontop loads the complete mapping. No capture schema migration or producer change is needed. New installations use the normal setup sequence. Older ip_geo_cache/campaign_events tables, if present, retain their data but are no longer mapped or readable by the dedicated endpoint role; any physical removal is a separate database operation.
 
 ## Remaining gaps
 
@@ -179,12 +159,10 @@ These update commands assume PostgreSQL is already healthy and avoid recreating 
 - clients: per-session banner time, full untruncated banner and historical values.
 - sensors: the SQL catalog and sessions.sensor foreign-key trace are intentionally excluded. Software facts are curated from deployment configuration, not inferred from sensor labels.
 - downloads: malformed/raw digest representation, reliable original failure labels for heterogeneous history, and omitted capture metadata.
-- ip_geo_cache: original source/provider/version, field-level lookup times, cache history, historical validity, and invalid IP/ASN domain values.
-- campaign_events: the complete table is intentionally excluded until its analytical interpretation is stabilized.
 - All tables: discarded original JSON event IDs/messages/fields cannot be reconstructed from SQL.
 
 ## Validation
 
-The isolated endpoint fixture loads the production capture schema and synthetic rows for all ten tables. Its tests cover the actual Ontop endpoint, superclass inference, current-state identity, SQL UUID construction, typed hashes, network/GeoIP joins, conservative input, source-record traceability, curated installation metadata, exclusion of sensor/campaign SQL data and reader privileges. An unrelated fixture table verifies that grants do not extend to every table.
+The isolated endpoint fixture loads the production capture schema and synthetic rows for all eight capture tables. Its tests cover the actual Ontop endpoint, superclass inference, current-state identity, SQL UUID construction, typed hashes, session/source-address paths, conservative input, source-record traceability, curated installation metadata, exclusion of sensor SQL data and reader privileges. An unrelated fixture table verifies that grants do not extend to every table.
 
 Run the isolated tests using [README.md](README.md#isolated-tests). These checks do not establish production-scale performance, historical provenance recovery or artifact availability.

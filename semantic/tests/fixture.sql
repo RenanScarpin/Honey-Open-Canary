@@ -40,15 +40,3 @@ INSERT INTO downloads (id, session, "timestamp", url, outfile, shasum, source) V
     (4, '00000000000000000000000000000002', NULL, NULL, 'scp.bin', NULL, 'scp /tmp/upload'),
     (5, '00000000000000000000000000000002', NULL, NULL, 'capture.bin', repeat('a', 64), 'sftp uploaded-name'),
     (6, NULL, NULL, NULL, NULL, NULL, NULL);
-
-INSERT INTO ip_geo_cache (ip, country_iso, country_name, asn, asn_org, looked_up_at) VALUES
-    ('203.0.113.10', 'BR', 'Brazil', 123, 'Example AS', '2026-01-02T00:00:00Z'),
-    ('2001:db8::1', NULL, NULL, NULL, 'Only organization', '2026-01-02T00:00:01Z'),
-    ('not-an-ip', 'US', 'United States', -1, NULL, '2026-01-02T00:00:02Z'),
-    ('192.0.2.1/24', NULL, NULL, NULL, NULL, '2026-01-02T00:00:03Z');
-
-INSERT INTO campaign_events (id, detected_at, onset_time, z_score, spike_ratio,
-    new_asn_count, peak_rate_per_hour, baseline_rate_per_hour, new_asns,
-    top_pairs, credential_pattern, active) VALUES
-    (1, '2026-01-03T00:00:00Z', '2026-01-02T23:00:00Z', 3.14, 0.333,
-        3, 42, 10, '[{"asn":123}]', '[{"username":"fixture"}]', 'novel', true);

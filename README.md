@@ -171,5 +171,5 @@ cargo run --release --bin honey-import -- /path/to/cowrie.json*
 - `setup-port-redirect.sh` is idempotent, so you can run it again.
 - Back up the semantic UUIDs, `semantic/ontop.properties` and dependency cache.
 - `/sparql` and `/data/` are public; the Rust server has no reCAPTCHA integration.
-- Worker services, wordlists, Bloom filters and GeoIP lookups are removed. Existing GeoIP mappings and cache/campaign tables remain for the subsequent schema and mapping cleanup.
+- Worker services, wordlists, Bloom filters and GeoIP lookups are removed. GeoIP mappings and cache/campaign table definitions are removed. Existing tables retain their data; rerun semantic reader provisioning to revoke their old grants, then rerender and recreate Ontop as described in semantic/mapping-coverage.md.
 - For semantic configuration, maintenance and tests, see [semantic/README.md](semantic/README.md).

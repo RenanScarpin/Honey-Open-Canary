@@ -167,7 +167,7 @@ class PublicationContract(unittest.TestCase):
                         if (None, RR.subjectMap, subject) in mapping]
             self.assertTrue(subjects, column)
             self.assertTrue(all(mapping.value(subject, RR.termType) == RR.BlankNode for subject in subjects))
-        self.assertEqual(len(columns), 6)
+        self.assertEqual(len(columns), 5)
         self.assertNotIn("/facets/", (SEMANTIC / "mapping.ttl").read_text())
         self.assertNotRegex((SEMANTIC / "mapping.ttl").read_text(), r"_facet_(?:hash|uuid)\b")
 

@@ -79,8 +79,8 @@ fn count(db: &mut Client, sql: &str) -> i64 {
 fn reset(db: &mut Client) {
     db.batch_execute(SCHEMA).unwrap();
     db.batch_execute(
-        "TRUNCATE auth, input, ttylog, downloads, keyfingerprints, sessions, clients,
-                  ip_geo_cache, campaign_events RESTART IDENTITY CASCADE",
+        "TRUNCATE auth, input, ttylog, downloads, keyfingerprints, sessions, clients
+                  RESTART IDENTITY CASCADE",
     )
     .unwrap();
 }

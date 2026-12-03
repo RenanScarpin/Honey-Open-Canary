@@ -32,7 +32,6 @@ PREFIX enrich: <https://example.org/honeypot/enrichment/>
 PREFIX core: <https://ontology.unifiedcyberontology.org/uco/core/>
 PREFIX observable: <https://ontology.unifiedcyberontology.org/uco/observable/>
 PREFIX types: <https://ontology.unifiedcyberontology.org/uco/types/>
-PREFIX prov: <http://www.w3.org/ns/prov#>
 """
 
 
@@ -42,6 +41,10 @@ def sql(query, reader=False, check=True):
         command += ["-e", "PGPASSWORD=fixture-reader-only"]
     command += ["db", "psql", "-h", "127.0.0.1", "-U", "honey_semantic" if reader else "fixture_admin", "-d", "semantic_test", "-At", "-v", "ON_ERROR_STOP=1", "-c", query]
     return subprocess.run(command, text=True, capture_output=True, check=check)
+
+
+def provision_reader():
+    subprocess.run(["docker", "compose", "-f", str(COMPOSE), "run", "--rm", "role"], check=True)
 
 
 def sparql(query, method="POST", accept="application/sparql-results+json"):
@@ -153,6 +156,23 @@ class EndpointIntegration(unittest.TestCase):
         self.assertIn("permission denied", result.stderr.lower())
         self.assertEqual(sql("SELECT username FROM public.auth WHERE id = 1").stdout.strip(), "root")
 
+    def test_reader_reprovisioning_revokes_stale_table_grants(self):
+        try:
+            sql("CREATE TABLE public.legacy_fixture (id integer); "
+                "INSERT INTO public.legacy_fixture VALUES (1); "
+                "GRANT SELECT ON public.legacy_fixture, public.private_fixture TO honey_semantic")
+            self.assertEqual(sql("SELECT id FROM public.legacy_fixture", reader=True).stdout.strip(), "1")
+            provision_reader()
+            for table in ["legacy_fixture", "private_fixture", "sensors"]:
+                result = sql(f"SELECT * FROM public.{table}", reader=True, check=False)
+                self.assertNotEqual(result.returncode, 0, table)
+                self.assertIn("permission denied", result.stderr.lower())
+            self.assertEqual(sql("SELECT count(*) FROM public.auth", reader=True).stdout.strip(), "4")
+            self.assertEqual(sql("SELECT count(*) FROM public.legacy_fixture").stdout.strip(), "1")
+        finally:
+            sql("REVOKE ALL PRIVILEGES ON public.private_fixture FROM honey_semantic; "
+                "DROP TABLE IF EXISTS public.legacy_fixture")
+
     def test_all_extended_sql_uuids_match_python_with_reader_privileges(self):
         mapping = Graph().parse(SEMANTIC / "generated/test/mapping.ttl")
         count = 0
@@ -166,14 +186,14 @@ class EndpointIntegration(unittest.TestCase):
                         expected = uuid_v8(NAMESPACE, name) if name is not None else None
                         self.assertEqual(row[key[:-5] + "_uuid"], expected)
             count += 1
-        self.assertEqual(count, 8)
+        self.assertEqual(count, 7)
 
     def test_source_records_cover_published_tables_without_broad_database_grants(self):
         rows = bindings("SELECT ?locator WHERE { ?record a evidence:SourceRecord ; evidence:recordLocator ?locator ; evidence:inSourceDataset ?dataset }")
         tables = {row["locator"]["value"].split(":")[1] for row in rows}
         self.assertEqual(tables, {"public." + name for name in [
             "auth", "sessions", "clients", "input", "ttylog",
-            "downloads", "keyfingerprints", "ip_geo_cache",
+            "downloads", "keyfingerprints",
         ]})
         result = sql("SELECT * FROM public.private_fixture", reader=True, check=False)
         self.assertNotEqual(result.returncode, 0)
@@ -217,13 +237,12 @@ class EndpointIntegration(unittest.TestCase):
         self.assertTrue(ask(f'ASK {{ <{truncated}> evidence:clientBanner "SSH-2.0-second" }}'))
         self.assertFalse(ask(f"ASK {{ <{truncated}> evidence:terminalColumns ?columns }}"))
 
-    def test_network_context_joins_geoip_through_the_address(self):
+    def test_network_context_preserves_session_source_addresses(self):
         rows = bindings('''SELECT ?session ?ip WHERE {
             ?observation evidence:inSession ?session ; evidence:networkConnection ?connection .
             ?session inter:sessionConnection ?connection .
             ?connection core:hasFacet/observable:src ?address .
             ?address a observable:IPv4Address ; core:hasFacet/observable:addressValue ?ip .
-            ?country a enrich:CountryEnrichmentResult ; enrich:enrichesObject ?address ; enrich:countryCode "BR"
         }''')
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["ip"]["value"], "203.0.113.10")
@@ -274,31 +293,20 @@ class EndpointIntegration(unittest.TestCase):
         self.assertFalse(ask(f"ASK {{ <{redirection}> evidence:hasSupportingArtifact/core:hasFacet/observable:hash ?hash }}"))
         self.assertFalse(ask('ASK { ?s ?p "not-a-hash" }'))
 
-    def test_derived_results_use_cache_time_and_record_derivation(self):
-        rows = bindings('''SELECT ?country ?asn ?record ?time WHERE {
-            ?country a enrich:CountryEnrichmentResult ; enrich:countryCode "BR" ;
-                enrich:cacheRecordedAtTime ?time ; prov:wasDerivedFrom ?record .
-            ?asn a enrich:ASNEnrichmentResult ; prov:wasDerivedFrom ?record ;
-                enrich:autonomousSystem/core:hasFacet/observable:number 123 .
-            ?record evidence:recordLocator "locator-v1:public.ip_geo_cache:ip:varchar:203.0.113.10"
-        }''')
-        self.assertEqual(len(rows), 1)
-        self.assertNotEqual(rows[0]["country"]["value"], rows[0]["asn"]["value"])
-        self.assertFalse(ask("ASK { ?result a enrich:EnrichmentResult, evidence:Observation }"))
-        self.assertFalse(ask("ASK { ?result enrich:lookedUpAtTime ?time }"))
-        self.assertFalse(ask("ASK { ?result enrich:lookupSource ?source }"))
-        org = bindings('''SELECT ?result WHERE { ?result a enrich:ASNEnrichmentResult ; enrich:asnOrganizationName "Only organization" .
-            FILTER NOT EXISTS { ?result enrich:autonomousSystem ?asn } }''')
-        self.assertEqual(len(org), 1)
-        self.assertFalse(ask('ASK { ?s ?p "novel" }'))
-
-    def test_campaign_data_is_not_published_or_readable(self):
-        self.assertEqual(sql("SELECT count(*) FROM public.campaign_events").stdout.strip(), "1")
+    def test_capture_schema_and_reader_grants_exclude_retired_tables(self):
+        tables = sql("SELECT tablename FROM pg_tables WHERE schemaname = 'public'").stdout.splitlines()
+        self.assertEqual(set(tables), {
+            "sensors", "clients", "sessions", "auth", "input", "ttylog",
+            "downloads", "keyfingerprints", "private_fixture",
+        })
+        grants = sql("SELECT tablename FROM pg_tables WHERE schemaname = 'public' "
+                     "AND has_table_privilege('honey_semantic', format('%I.%I', schemaname, tablename), 'SELECT')").stdout.splitlines()
+        self.assertEqual(set(grants), {
+            "clients", "sessions", "auth", "input", "ttylog", "downloads", "keyfingerprints",
+        })
+        self.assertFalse(ask("ASK { ?result a enrich:EnrichmentResult }"))
         self.assertFalse(ask("ASK { ?result a enrich:AnalyticalResult }"))
-        self.assertFalse(ask('ASK { ?record evidence:recordLocator "locator-v1:public.campaign_events:id:int4:1" }'))
-        result = sql("SELECT * FROM public.campaign_events", reader=True, check=False)
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("permission denied", result.stderr.lower())
+        self.assertFalse(ask(f'ASK {{ ?result ?p ?o . FILTER(isIRI(?result) && STRSTARTS(STR(?result), "{BASE}/results/")) }}'))
 
     def test_deployment_software_and_persona_replace_the_sensor_catalog(self):
         rows = bindings('''SELECT ?name ?version WHERE {
@@ -334,7 +342,7 @@ class EndpointIntegration(unittest.TestCase):
             sql(f"UPDATE public.sessions SET ip = '203.0.113.10' WHERE id = '{key}'")
 
     def test_extended_example_queries(self):
-        for name, expected in [("commands.rq", 2), ("captured-files.rq", 5), ("geoip.rq", 2), ("infrastructure.rq", 3)]:
+        for name, expected in [("commands.rq", 2), ("captured-files.rq", 5), ("network-context.rq", 2), ("infrastructure.rq", 3)]:
             with self.subTest(query=name):
                 query = (SEMANTIC / "queries" / name).read_text()
                 rows = json.loads(sparql(query))["results"]["bindings"]
@@ -347,7 +355,7 @@ class EndpointIntegration(unittest.TestCase):
         self.assertTrue(all(row["facet"]["type"] == "bnode" for row in rows))
         self.assertTrue({
             "SoftwareFacet", "NetworkConnectionFacet", "IPv4AddressFacet", "IPv6AddressFacet",
-            "FileFacet", "ContentDataFacet", "URLFacet", "AutonomousSystemFacet",
+            "FileFacet", "ContentDataFacet", "URLFacet",
         }.issubset({row["class"]["value"].rsplit("/", 1)[-1] for row in rows}))
         self.assertFalse(ask('ASK { ?s ?p ?o . FILTER(isIRI(?s) && CONTAINS(STR(?s), "/facets/")) }'))
         self.assertFalse(ask('ASK { ?s ?p ?o . FILTER(isIRI(?o) && CONTAINS(STR(?o), "/facets/")) }'))
@@ -392,16 +400,19 @@ def data_response(path, accept='text/turtle', method='GET'):
 
 @unittest.skipUnless(os.environ.get('HONEY_SEMANTIC_INTEGRATION') == '1', 'Requires the isolated Compose fixture')
 class ResourceDescriptions(unittest.TestCase):
-    def test_every_published_kind_and_deployment_has_a_description(self):
-        resources = [BASE]
-        for kind in ['datasets', 'records', 'observations', 'sessions', 'objects',
-                     'artifacts', 'hashes', 'results', 'software', 'environments']:
-            rows = bindings(f'''SELECT DISTINCT ?resource WHERE {{
-                ?resource ?p ?o . FILTER(isIRI(?resource) && STRSTARTS(STR(?resource), "{BASE}/{kind}/"))
-            }} LIMIT 1''')
-            self.assertEqual(len(rows), 1, kind)
-            resources.append(rows[0]['resource']['value'])
-        for iri in resources:
+    def test_every_published_instance_iri_has_a_description(self):
+        rows = bindings(f'''SELECT DISTINCT ?resource WHERE {{
+            {{ ?resource ?p ?o }} UNION {{ ?s ?p ?resource }}
+            FILTER(isIRI(?resource) && STRSTARTS(STR(?resource), "{BASE}"))
+        }}''')
+        resources = {row['resource']['value'] for row in rows}
+        self.assertIn(BASE, resources)
+        kinds = {iri.removeprefix(BASE + '/').split('/')[0] for iri in resources if iri != BASE}
+        self.assertEqual(kinds, {
+            'datasets', 'records', 'observations', 'sessions', 'objects',
+            'artifacts', 'hashes', 'software', 'environments',
+        })
+        for iri in sorted(resources):
             with self.subTest(resource=iri):
                 path = urlsplit(iri).path
                 code, headers, _ = data_response(path)
@@ -440,6 +451,7 @@ class ResourceDescriptions(unittest.TestCase):
     def test_missing_resources_retired_facets_and_unknown_paths_are_404(self):
         missing = BASE + '/objects/00000000-0000-8000-8000-000000000000'
         for iri in [missing, missing + '/description', BASE + '/facets/' + NAMESPACE,
+                    BASE + '/results/' + NAMESPACE, BASE + '/results/' + NAMESPACE + '/description',
                     BASE + '/unknown/' + NAMESPACE, BASE + '/objects/not-a-uuid', BASE + '/description/extra']:
             code, headers, _ = data_response(urlsplit(iri).path)
             self.assertEqual(code, 404, iri)

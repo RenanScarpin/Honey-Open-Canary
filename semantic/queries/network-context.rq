@@ -1,0 +1,13 @@
+PREFIX inter: <https://example.org/honeypot/interaction/>
+PREFIX core: <https://ontology.unifiedcyberontology.org/uco/core/>
+PREFIX observable: <https://ontology.unifiedcyberontology.org/uco/observable/>
+
+# Captured source-address context; no external enrichment is required.
+SELECT ?session ?connection ?address ?ip
+WHERE {
+    ?session a inter:Session ; inter:sessionConnection ?connection .
+    ?connection core:hasFacet/observable:src ?address .
+    ?address core:hasFacet/observable:addressValue ?ip .
+}
+ORDER BY ?session
+LIMIT 100
