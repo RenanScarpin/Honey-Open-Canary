@@ -4,6 +4,8 @@ Ontop translates SPARQL queries into read-only SQL over the existing PostgreSQL 
 
 Nginx exposes /sparql through Ontop and forwards /data/ to the existing Rust web server. The semantic Rust module returns resource descriptions using Ontop; it does not connect to PostgreSQL or maintain a second RDF store. No production deployment is configured or performed by these files.
 
+The ontology is loaded from the sibling repository, including its current placeholder vocabulary IRIs. Those identifiers need not resolve on the public web for local catalog-based loading. Public instance IRIs use the separately configured TARGET_HOST. Cowrie remains the temporary capture baseline; publication and the isolated fixture run without starting capture.
+
 ## File responsibilities
 
 | File | Responsibility |
@@ -109,6 +111,8 @@ Ontop provides OWL 2 QL inference, not complete OWL 2 DL reasoning. Imported con
 
 Provision the dedicated database reader explicitly before the first endpoint start:
 
+    docker compose up -d --wait postgres
+    docker compose run --rm postgres-init
     docker compose --profile semantic-admin run --rm semantic-db-init
 
 Set SEMANTIC_DB_PASSWORD for this administrative command, and enter the same reader password in ontop.properties. The command grants SELECT explicitly on the seven mapped tables: auth, sessions, clients, input, ttylog, downloads and keyfingerprints. Default transactions are read-only, with a 15-second statement timeout and a 3-second lock timeout. It creates/configures only the dedicated role and grants; it does not migrate capture schema objects. A reused role must not carry unrelated privileges. Within one transaction, the script resets the dedicated reader's table privileges in public and then applies the seven SELECT grants. This revokes grants from earlier mappings even if retired tables remain, and also works on a fresh schema where they do not exist.
@@ -117,8 +121,9 @@ Existing installations adopting the reduced capture-only mapping must rerun this
 
 The role setup is an optional Compose profile. Normal endpoint startup has no dependency on this administrative service. It waits for semantic-render to finish substituting the configured identities before loading the final files.
 
-    docker compose up -d --build ontop
-    docker compose up -d --build nginx
+    docker compose up -d --build --wait --wait-timeout 300 ontop web nginx certbot
+
+This starts publication without Cowrie or its log/state mounts. Start the optional temporary capture baseline separately with docker compose up -d --build cowrie. See the root README for publication ports, certificate issuance and verification commands.
 
 PostgreSQL listens inside the private Compose network and has no published host port. Ontop listens on 0.0.0.0:8380 inside its container, also without a published port. Rust listens on 0.0.0.0:8373. Nginx reaches them as ontop:8380 and web:8373, using Docker DNS to refresh backend addresses after recreation. Only the configured proxy ports expose publication routes. Missing manual configuration files fail the bind mounts rather than being created as directories.
 
@@ -222,15 +227,15 @@ Nginx forwards exactly /sparql to Ontop and /data/ paths to Rust. ACME challenge
 
 ## Isolated tests
 
-Run from the Honey-Open-Canary repository directory:
+Run from the Honey-Open-Canary repository directory after installing semantic/requirements.txt and preparing the dependency cache as described in the root README. A fresh cache needs dependencies.py without --offline first. The fixture supplies its own settings and does not require a deployment .env or production JDBC credentials:
 
     semantic/.venv/bin/python semantic/dependencies.py --offline
     semantic/.venv/bin/python -m unittest discover -s semantic/tests -p test_contract.py -v
     semantic/.venv/bin/python semantic/tests/configure.py
-    docker compose -f semantic/tests/compose.yml up -d --build --wait
+    docker compose -f semantic/tests/compose.yml up -d --build --wait --wait-timeout 300
     env HONEY_SEMANTIC_INTEGRATION=1 semantic/.venv/bin/python -m unittest discover -s semantic/tests -p test_endpoint.py -v
 
-On a fresh checkout, install the two development requirements and run dependency preparation without --offline first. The fixture has its own bridge network and project name, with no PostgreSQL, Ontop or Rust ports published directly. HONEY_SEMANTIC_TEST_HTTP_PORT and HONEY_SEMANTIC_TEST_HTTPS_PORT override its published ports; use the same values when rendering and running Python tests and Compose.
+The fixture has its own bridge network and project name, with no PostgreSQL, Ontop or Rust ports published directly. HONEY_SEMANTIC_TEST_HTTP_PORT and HONEY_SEMANTIC_TEST_HTTPS_PORT override its published ports; use the same values when rendering and running Python tests and Compose. It uses the capture schema and small synthetic SQL fixture directly, without Cowrie logs or any dashboard-worker files or volumes. Reserve the image build and endpoint suite for changes affecting runtime, mappings, ontology or routing; documentation-only edits can reuse the last integration result when those inputs are unchanged.
 
 The fixture runs the production renderer with fixed synthetic identifiers and the actual versioned templates. It does not construct mapping rules or alter production files. Its JDBC properties are written explicitly in tests/ontop.properties. The fixture also runs the real honey-web binary against Ontop and enumerates every local instance IRI appearing as a subject or object. Each must return a canonical 303 redirect and valid, equivalent Turtle and JSON-LD descriptions with the same resource identity. Additional checks cover facet information, 404/406/405 behavior, HEAD, and removed dashboard, stats, wordlist and live-stream routes returning 404 through Nginx on both HTTP and HTTPS. The isolated Nginx serves HTTPS on 127.0.0.1:19443 and HTTP on 127.0.0.1:19080, using the honey.test:19443 publication authority and a self-signed certificate; only the synthetic test client disables certificate verification.
 

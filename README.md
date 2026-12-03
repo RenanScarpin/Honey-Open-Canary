@@ -1,136 +1,142 @@
 # Honey-Open-Canary
 
-SSH/Telnet honeypot that captures attacker sessions and publishes them through SPARQL and dereferenceable RDF resource descriptions.
+Publishes honeypot records through a read-only SPARQL endpoint and dereferenceable RDF resource descriptions.
 
-**Stack:** Cowrie → PostgreSQL → Ontop (SPARQL) / Rust (RDF descriptions) → Nginx (HTTPS)
+**Publication stack:** PostgreSQL → Ontop → Rust `honey-web` → Nginx HTTPS.
 
-It also has a Semantic Web publication that adds a public `/sparql` endpoint backed by Ontop and read-only PostgreSQL access, plus `/data/` resource descriptions served by Rust. The implementation follows `UCO`, `PROV-O` and `R2RML` vocabularies, and a new [application ontology](https://github.com/OGabiruuu/honeypotOntology) for honeypot federation.
+This fork currently retains **Cowrie 3.1.2 as a temporary SSH/Telnet capture baseline**, including its PostgreSQL adapter and `honey-import` binary. OpenCanary is not installed yet. Its later replacement will use SSH only; the current metadata truthfully describes Cowrie.
 
-Cowrie listens on container ports 2222/2223, published on host loopback ports 3222/3223 by default. Sessions, logins, commands, and downloads go to PostgreSQL. The Rust web service serves only /data/ descriptions. Cowrie remains the capture baseline until the OpenCanary replacement is implemented.
+The publication services run independently of capture. They need no dashboard, stats/campaign workers, wordlists, Bloom filters, GeoIP downloads, or their files and volumes. Rust serves `/data/` descriptions by querying Ontop and does not connect to PostgreSQL.
 
----
+## Prerequisites and source layout
 
-## Prerequisites
+- Docker with Compose v2 and Buildx support.
+- Python 3 with pip and venv support for semantic preparation and tests.
+- The [honeypot ontology repository](https://github.com/OGabiruuu/honeypotOntology) beside this repository:
 
-- Linux VPS with a public IP and a domain pointed at it
-- Python 3 with pip and venv support
-- Docker and Docker Compose v2
+```text
+parent/
+├── Honey-Open-Canary/
+└── honeypotOntology/ontology/
+```
 
----
-
-## Setup
-
-### 1. Clone
+For a new checkout:
 
 ```bash
-git clone <fork-repo-url> ~/Honey-Open-Canary
-git clone https://github.com/OGabiruuu/honeypotOntology.git ~/honeypotOntology
-cd ~/Honey-Open-Canary
+git clone https://github.com/RenanScarpin/Honey-Open-Canary.git
+git clone https://github.com/OGabiruuu/honeypotOntology.git
+cd Honey-Open-Canary
 ```
 
-### 2. Choose the publication address and host ports
+CI pins the ontology revision documented in [semantic/README.md](semantic/README.md#isolated-tests). An existing development checkout can use its local ontology revision. The ontology is loaded from disk with an import catalog; it need not be publicly published. Placeholder vocabulary IRIs such as `example.org` remain unchanged.
 
-The fork uses the `honey-open-canary` Compose project, its own bridge network and named volumes, and the `honey-open-canary:local` Rust image. It can run beside the original without sharing container names or host ports.
-
-The defaults publish HTTP on `127.0.0.1:18080`, HTTPS on `127.0.0.1:18443`, and Cowrie SSH/Telnet on `127.0.0.1:3222/3223`. Configure the addresses and ports in `.env`. Set a published bind address to `0.0.0.0` when remote access is needed. Host-level SSH changes and iptables redirects are unnecessary.
-
-`TARGET_HOST` is the external publication authority. Include the HTTPS port when clients use a nonstandard port, such as `canary.example.com:18443`. Use the bare hostname when an existing frontend exposes this fork on public HTTPS port 443. Nginx strips the port for hostname matching and certificate paths while preserving it in canonical redirects and RDF IRIs.
-
-### 3. Configure .env
-
-For this fork's first installation, generate its own deployment UUID and source namespace once:
-
-```bash
-python3 semantic/identity.py --new
-```
-
-Create `.env` from this fork's template and enter those UUIDs, a distinct publication hostname, and new database and reader passwords:
-
-```bash
-cp .env.example .env
-nano .env
-```
-
-```env
-POSTGRES_HOST=postgres
-POSTGRES_PORT=5432
-POSTGRES_DB=cowrie
-POSTGRES_USER=cowrie
-POSTGRES_PASSWORD=strong-password-here
-
-TARGET_HOST=canary.example.com:18443
-PROXY_BIND_ADDRESS=127.0.0.1
-PROXY_HTTP_PORT=18080
-PROXY_HTTPS_PORT=18443
-
-COWRIE_BIND_ADDRESS=127.0.0.1
-COWRIE_SSH_PORT=3222
-COWRIE_TELNET_PORT=3223
-
-SEMANTIC_DEPLOYMENT_ID=generated-deployment-uuid
-SEMANTIC_SOURCE_NAMESPACE_UUID=generated-source-uuid
-SEMANTIC_DB_PASSWORD=strong-reader-password-here
-```
-
-Configure a PostgreSQL instance/database dedicated to this fork. Keep its `.env`, JDBC properties, rendered metadata and data volumes separate from the original `honey` deployment. The checked-in test identifiers and fixture passwords are for isolated tests only.
-
-Back up the chosen UUIDs and hostname and reuse them for this fork's restarts and updates. Run `--new` only for initial setup of a separate installation/source; changing these values changes published identities. Replace `canary.example.com:18443` in the examples below with your chosen publication authority.
-
-### 4. Prepare semantic publication
+Prepare the external dependency cache before starting an endpoint:
 
 ```bash
 python3 -m venv semantic/.venv
 semantic/.venv/bin/python -m pip install -r semantic/requirements.txt
 semantic/.venv/bin/python semantic/dependencies.py
-
-cp semantic/ontop.properties.example semantic/ontop.properties
-nano semantic/ontop.properties
+semantic/.venv/bin/python semantic/dependencies.py --offline
 ```
 
-Set `jdbc.password` at `semantic/ontop.properties` to the same value as `SEMANTIC_DB_PASSWORD`. The JDBC URL uses `postgres:5432` on the private Compose network; update its database name if you changed POSTGRES_DB. Preserve `readOnly=true` and `readOnlyMode=always`.
+The first dependency command downloads external imports; subsequent offline checks verify the cache. Preserve `semantic/cache/` and the sibling ontology directory. Ontop mounts both read-only and preserves the original ontology imports.
 
-The dependency script downloads UCO, PROV-O and their transitive imports for local loading. Keep `semantic/cache/` and the sibling ontology directory available.
+## Isolated verification
 
-### 5. Start the stack
+This fixture needs no deployment `.env`, real credentials, public DNS, certificate issuance or running Cowrie. It creates a fresh PostgreSQL database with synthetic records, provisions the reader, renders fixed test identities, and starts Ontop, Rust and Nginx on its own bridge network.
+
+After the preparation above:
 
 ```bash
-docker compose up -d --build cowrie
-docker compose --profile semantic-admin run --rm semantic-db-init
-docker compose up -d --build --wait ontop
-docker compose up -d --build
+semantic/.venv/bin/python semantic/tests/configure.py
+semantic/.venv/bin/python -m unittest discover -s semantic/tests -p test_contract.py -v
+python3 -m unittest discover -s semantic/tests -p test_deployment.py -v
+docker compose -f semantic/tests/compose.yml up -d --build --wait --wait-timeout 300
+HONEY_SEMANTIC_INTEGRATION=1 semantic/.venv/bin/python -m unittest discover -s semantic/tests -p test_endpoint.py -v
 ```
 
-| Service | Role |
+The endpoint tests answer SPARQL queries and enumerate **every local instance IRI appearing as a subject or object** in the small fixture. Each must redirect with `303` to a valid description; Turtle and JSON-LD must preserve identity and equivalent graphs. Tests also cover facets, missing/invalid resources, removed routes returning `404`, and read-only database privileges.
+
+Only the fixture proxy publishes ports: HTTP `127.0.0.1:19080`, HTTPS `127.0.0.1:19443`. The test client supplies the `honey.test:19443` hostname and accepts its self-signed certificate. PostgreSQL, Ontop and Rust stay private. To override ports, set `HONEY_SEMANTIC_TEST_HTTP_PORT` and `HONEY_SEMANTIC_TEST_HTTPS_PORT` consistently for configuration, Compose and the test process.
+
+After checking results, remove only the synthetic fixture and its volumes:
+
+```bash
+docker compose -f semantic/tests/compose.yml down --volumes --remove-orphans
+```
+
+Run the integration fixture when runtime, mappings, ontology or proxy behavior changes. Documentation-only changes do not require another image build or integration run. CI runs these checks alongside the retained Rust description, Cowrie parser and PostgreSQL importer tests.
+
+## Configure a persistent publication deployment
+
+Copy the templates and generate this fork's own identity values once:
+
+```bash
+cp .env.example .env
+cp semantic/ontop.properties.example semantic/ontop.properties
+python3 semantic/identity.py --new
+```
+
+Edit `.env` and the JDBC properties:
+
+- Enter the generated deployment UUID and source namespace UUID. Never use the original honey installation's identities or the fixture identities.
+- Choose a distinct, persistent `TARGET_HOST`: the external publication hostname, including its HTTPS port if clients use a port other than 443, for example `canary.example.com:18443`.
+- Set new PostgreSQL and semantic-reader passwords. Enter the reader password manually as `jdbc.password` in `semantic/ontop.properties`. Keep `jdbc.user=honey_semantic`.
+- Match the JDBC database name to `POSTGRES_DB`. The internal JDBC address is `postgres:5432`; preserve `readOnly=true` and `readOnlyMode=always` and follow Java Properties escaping rules for the password.
+
+The default Compose project `honey-open-canary`, image `honey-open-canary:local`, bridge network and named volumes are separate from the original honey stack. Proxy ports default to loopback `18080/18443`, and capture ports to loopback `3222/3223`. Change the published bind addresses and ports in `.env` when needed. PostgreSQL and Ontop have no published host ports.
+
+Back up `.env`, the JDBC properties, both UUIDs, the publication hostname, the PostgreSQL data and the dependency cache. Reuse the same identities across restarts and ordinary updates. Changing the hostname changes complete instance IRIs. The source-lifecycle rules are documented in [semantic/README.md](semantic/README.md#identity-and-mapping-contract). Keep credentials, rendered configuration and volumes separate from the original deployment.
+
+## Start publication services
+
+Initialize the database schema before provisioning the reader, then start publication:
+
+```bash
+docker compose up -d --wait postgres
+docker compose run --rm postgres-init
+docker compose --profile semantic-admin run --rm semantic-db-init
+docker compose up -d --build --wait --wait-timeout 300 ontop web nginx certbot
+```
+
+`postgres-init` and `semantic-render` are one-shot jobs that exit successfully. Reader provisioning is an explicit administrative action; normal endpoint startup does not rerun it. The renderer substitutes configured identities into the versioned mapping and facts, then Ontop loads those files read-only.
+
+| Public path | Behavior |
 |---|---|
-| `postgres` | Stores all honeypot data |
-| `postgres-init` | Applies DB schema (runs once, exits) |
-| `cowrie` | SSH/Telnet honeypot on 2222/2223 |
-| `web` | RDF resource descriptions at private `web:8373` |
-| `nginx` | Publishes configurable HTTP/HTTPS ports and routes the publication hostname |
-| `certbot` | Renews SSL every 12 hours |
-| `semantic-db-init` | Provisions the database reader for the SPARQL endpoint |
-| `semantic-render` | Renders mapping and metadata templates (runs once, exits) |
-| `ontop` | SPARQL endpoint at private `ontop:8380` |
+| `/sparql` | Queries Ontop |
+| `/data/…` | Rust RDF descriptions and canonical `303` redirects |
+| `/.well-known/acme-challenge/…` | Certificate challenge files |
+| Other paths | `404` |
 
+HTTP publication requests redirect with `308` to the configured HTTPS authority. Nginx uses a self-signed bootstrap certificate until a real certificate is installed. For local verification only, use `curl -k`; once a trusted certificate is installed, omit `-k`:
 
-### 6. Obtain SSL certificate
+```bash
+curl -k 'https://canary.example.com:18443/sparql' \
+  --data-urlencode 'query=ASK {}' -H 'Accept: application/sparql-results+json'
+curl -k -L 'https://canary.example.com:18443/data/deployments/DEPLOYMENT_UUID' \
+  -H 'Accept: text/turtle'
+```
 
-For HTTP-01 issuance, public port 80 for the publication hostname must reach this fork's ACME route. When the original already owns port 80, configure the existing frontend to forward this hostname's `/.well-known/acme-challenge/` requests to the fork's HTTP proxy port. Publishing only port 18080 does not satisfy HTTP-01. The helper uses the pinned Compose Certbot service and requests a certificate for the hostname without its port.
+Replace the example authority and UUID with the configured values and make that hostname resolve to the proxy. Empty capture tables still allow deployment metadata queries and descriptions.
+
+For public HTTPS, point DNS at the publication frontend. HTTP-01 issuance requires public port 80 to reach this fork's ACME route. If an existing frontend owns port 80, forward this hostname's challenge requests to the fork's HTTP port; exposing port 18080 alone is insufficient. The helper takes explicit environment settings and strips the port from the certificate hostname:
 
 ```bash
 TARGET_HOST=canary.example.com:18443 CERTBOT_EMAIL=you@example.com ./scripts/init-letsencrypt.sh
-docker compose restart nginx
 ```
 
-### 7. Verify
+The helper restarts Nginx after issuance. The Compose Certbot service attempts renewal every 12 hours.
 
-Start attempting a login at your honeypot's fake shell:
+## Temporary Cowrie capture and import
+
+To add the retained capture baseline to the configured publication stack:
 
 ```bash
-ssh -p 3222 root@127.0.0.1    # default published SSH port
+docker compose up -d --build cowrie
+ssh -p 3222 root@127.0.0.1
 ```
 
-After this attempt, this query should return at least one **authentication observation** (hopefully, not many bots will be atacking you at this initialization and you'll be able to see the credentials used in your attempt):
+Cowrie publishes container SSH/Telnet ports `2222/2223` on the configured host ports. Its own log/state mounts remain solely for capture; the publication services do not need them. After a controlled login, query the stored authentication observations:
 
 ```bash
 curl 'https://canary.example.com:18443/sparql' \
@@ -138,20 +144,7 @@ curl 'https://canary.example.com:18443/sparql' \
   -H 'Accept: application/sparql-results+json'
 ```
 
-Follow a deployment resource to its RDF description, replacing DEPLOYMENT_UUID with your configured deployment UUID:
-
-```bash
-curl -L 'https://canary.example.com:18443/data/deployments/DEPLOYMENT_UUID' \
-  -H 'Accept: text/turtle'
-```
-
-Nginx forwards exactly `/sparql` to Ontop and `/data/` paths to Rust, serves ACME challenge files, and returns 404 for other paths. HTTP requests to the two publication routes receive a 308 redirect to the configured HTTPS authority. The bootstrap certificate can be used for local testing with `curl -k`; public use requires the issued certificate.
-
----
-
-## Importing existing Cowrie logs
-
-Run the retained importer inside the private Compose network. Mount the fork configuration and log directory only for this one-off container:
+The retained importer can load existing Cowrie JSON logs through the private network:
 
 ```bash
 docker compose run --rm --no-deps \
@@ -162,19 +155,6 @@ docker compose run --rm --no-deps \
   web /logs/cowrie.json
 ```
 
-- Reads DB credentials from the environment, then from `.env` in the current directory
-- Each file imports in one transaction
-- Re-runs skip known sessions, sensors and clients, but insert auth, input, download and fingerprint rows again
-- Ontop queries the imported rows directly; no background worker or RDF export is needed.
+Each file imports in one transaction. Repeated imports skip known sessions, sensors and clients but insert authentication, input, download and fingerprint rows again. Ontop reads the resulting tables directly. Cowrie-specific mappings and software facts remain until the OpenCanary replacement is installed.
 
----
-
-## Notes
-
-- Services communicate by Compose DNS on the fork's bridge network. PostgreSQL and Ontop have no published host ports; only Nginx and the temporary capture services publish ports.
-- `.env` is gitignored. Never commit it.
-- The distinct project name creates separate named volumes. An existing fork installation using the old project name needs an explicit data migration; do not attach the original honey deployment's volumes.
-- Back up the semantic UUIDs, `semantic/ontop.properties` and dependency cache.
-- `/sparql` and `/data/` are public; the Rust server has no reCAPTCHA integration.
-- Worker services, wordlists, Bloom filters and GeoIP lookups are removed. GeoIP mappings and cache/campaign table definitions are removed. Existing tables retain their data; rerun semantic reader provisioning to revoke their old grants, then rerender and recreate Ontop as described in semantic/mapping-coverage.md.
-- For semantic configuration, maintenance and tests, see [semantic/README.md](semantic/README.md).
+For mapping coverage, reader reprovisioning, identity-preserving updates and RDF behavior, see [semantic/README.md](semantic/README.md) and [semantic/mapping-coverage.md](semantic/mapping-coverage.md).
