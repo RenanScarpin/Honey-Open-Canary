@@ -1,0 +1,14 @@
+{
+  "contract_version": 1,
+  "synthetic": true,
+  "publication_authority": "canary-contract.test",
+  "deployment_uuid": "92379263-9148-4233-b242-2462ccffb024",
+  "source_namespace_uuid": "aee1f892-0996-44f5-92b6-21366ffb2646",
+  "streams": [
+    {
+      "stream_uuid": "46d25355-e247-4931-81e8-dbf279998702",
+      "expected_node_id": "contract-ssh",
+      "path": "example-events.jsonl"
+    }
+  ]
+}

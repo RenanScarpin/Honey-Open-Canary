@@ -1,0 +1,40 @@
+name: honey-fuseki-proof
+services:
+  load:
+    build: .
+    image: honey-fuseki-proof:6.3.0
+    user: "10001:10001"
+    network_mode: none
+    hostname: fuseki-proof-loader
+    extra_hosts:
+      - "fuseki-proof-loader:127.0.0.1"
+    entrypoint: ["java", "-cp", "/opt/fuseki/fuseki-server.jar:/opt/proof", "PrepareProof"]
+    command: ["/input/imports.txt", "/example.ttl", "/probes.ttl", "/data/db"]
+    volumes:
+      - proof-data:/data
+      - ./generated:/input:ro
+      - ../../../honeypotOntology/ontology:/ontology:ro
+      - ../../semantic/cache:/cache:ro
+      - ../../opencanary/contract/example-expected.ttl:/example.ttl:ro
+      - ./reasoning-probes.ttl:/probes.ttl:ro
+  fuseki:
+    image: honey-fuseki-proof:6.3.0
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    command: ["--conf=/config/config.ttl", "--port=3030"]
+    ports:
+      - "127.0.0.1:${FUSEKI_PROOF_PORT:-19303}:3030"
+    volumes:
+      - proof-data:/data
+      - ./config.ttl:/config/config.ttl:ro
+    depends_on:
+      load:
+        condition: service_completed_successfully
+networks:
+  default:
+    driver: bridge
+volumes:
+  proof-data:

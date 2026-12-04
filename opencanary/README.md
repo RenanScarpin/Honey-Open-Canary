@@ -39,7 +39,7 @@ The logger supplies these fields; preserve original names, case, values and unkn
 
 The logger calls its clock separately for the three timestamp fields, so they need not be identical. Missing endpoint fields are defaulted upstream to `""` and `-1`. Those are unavailable values, not address objects or usable ports. Publish only valid individual IP addresses and ports in 1–65535; retain invalid values in the native record. Never replace recorded container endpoints with configured public proxy/capture endpoints.
 
-Missing, null and empty credential/banner fields must remain distinguishable. Do not invent credentials, trim or case-fold them. Unrecognized field types remain available in the native record and must not be coerced into published credentials. A malformed timestamp yields no interpreted observation time, with a diagnostic. Store raw input alongside parsed JSON; ingestion must explicitly handle records that PostgreSQL JSONB cannot represent, such as escaped NUL values, without silently stripping information.
+Missing, null and empty credential/banner fields must remain distinguishable. Do not invent credentials, trim or case-fold them. Unrecognized field types remain available in the native record and must not be coerced into published credentials. A malformed timestamp yields no interpreted observation time, with a diagnostic. Preserve raw input. The direct RDF strategy replaces the earlier PostgreSQL/JSONB proposal; escaped control characters must round-trip through the future RDF serializer or fail explicitly, without silent stripping.
 
 ## SSH events and publication limits
 
@@ -67,7 +67,7 @@ For initial publication, omit session resources and session links. Where endpoin
 
 The native envelope supplies no durable global event identifier. Ingestion will need a persistent log-stream/generation ID and record position; neither `node_id`, `SESSION`, timestamp nor content hash alone identifies a record occurrence.
 
-The subsequent ingestion step must preserve repeated identical lines at different positions, skip an exact replay at the same position, and report changed content at an already committed position. Checkpoints and inserted records must commit together. Log rotation needs an explicit new generation identity; a filename or inode alone is insufficient. Exact SQL columns, position units and locator syntax will be frozen with that implementation.
+The direct RDF [mapping and identity contract](contract/mapping-v1.md) now freezes the stream scope, physical line coordinates, source locator syntax and canonical UUID names. Identical lines at different positions remain separate occurrences. Rebuilds preserve identities, and altered accepted input is a conflict. Snapshot publication and integrity bookkeeping replace the earlier proposal for database insertion checkpoints.
 
 Retain non-SSH startup/diagnostic or unknown event types as distinguishable native records when they are valid JSON, but do not turn them into authentication observations merely because similar fields exist. Malformed input must be reported and retained or quarantined by an explicit ingestion policy, never silently skipped. Partial final lines in a growing log must wait for completion.
 
@@ -114,7 +114,7 @@ docker compose -f opencanary/compose.yml down --volumes --remove-orphans
 
 Validation on 2026-12-04: the pinned image built, pip check passed, the controlled login emitted 4000/4001/4002, password authentication was rejected, and the JSONL values matched the documented field types. Both subsequent container recreation and socket inspection passed: only TCP 2222 was listening (apart from Docker's embedded DNS), with stable host keys and preserved prior records. Credential/banner values were JSON strings and ports were integers. No authentication result or SESSION field appeared in the password-attempt record. This establishes the ASCII password-attempt path exercised by the test; arbitrary non-UTF-8 credentials remain outside the verified contract.
 
-The next stage introduces native event storage and ingestion. The publication mappings, reader grants, persistent identities, software facts and root stack still describe the temporary Cowrie baseline. The existing publication integration suite was not repeated for this isolated capture change.
+The next stages use native JSONL as the source of truth, generate deterministic RDF snapshots, and publish them through Fuseki. The direct RDF mapping contract and synthetic expected examples are in [contract/mapping-v1.md](contract/mapping-v1.md); the offline [JSONL-to-RDF candidate mapper](MAPPER.md) is now implemented. It builds private snapshots without publishing them. The isolated [Fuseki backend and RDFS-policy proof](../fuseki/README.md) is available without changing the root stack. The current publication mappings, reader grants, persistent identities, software facts and root stack still describe the temporary Cowrie baseline. The existing publication integration suite was not repeated for this isolated capture change.
 
 ## Reviewed upstream sources
 

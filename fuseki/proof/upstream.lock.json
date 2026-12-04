@@ -1,0 +1,7 @@
+{
+  "version": "6.3.0",
+  "url": "https://dlcdn.apache.org/jena/binaries/apache-jena-fuseki-6.3.0.tar.gz",
+  "sha512": "18bb611a667d70842243b423fecd36c247e43d495d12889908e38711b57bea547d07641bd8b6dcacba6e40c019e6fce736adb3240e63799676bfba31c3e3bc7f",
+  "java_image": "eclipse-temurin:21-jdk-jammy@sha256:d8f38a1b0dd10ea48bfdd161614157d29ef6154ca86371446dcd54cadcda8faf",
+  "scope": "Isolated Fuseki Main proof; RDFS materialization; no production cutover."
+}
