@@ -8,7 +8,9 @@ This fork currently retains **Cowrie 3.1.2 as a temporary SSH/Telnet capture bas
 
 The selected OpenCanary release, dependency pins, SSH capture contract and independently tested capture container are documented in [opencanary/README.md](opencanary/README.md). The standalone container prepares the replacement; the root publication stack still uses Cowrie.
 
-The publication services run independently of capture. They need no dashboard, stats/campaign workers, wordlists, Bloom filters, GeoIP downloads, or their files and volumes. Rust serves `/data/` descriptions by querying Ontop and does not connect to PostgreSQL.
+The opt-in [OpenCanary/Fuseki publication profile](opencanary/PUBLICATION.md) now supplies configured software and SSH presentation facts and connects the retained Rust/Nginx services to Fuseki. It has a focused isolated test for `/sparql` and every local instance IRI. The root stack keeps its Cowrie/PostgreSQL/Ontop configuration until the cutover step.
+
+The publication services run independently of capture. They need no dashboard, stats/campaign workers, wordlists, Bloom filters, GeoIP downloads, or their files and volumes. Rust serves `/data/` descriptions by querying the configured SPARQL backend and does not connect to PostgreSQL. Its backend setting is now `SEMANTIC_SPARQL_URL`; Nginx uses `SPARQL_UPSTREAM` with the full query URL. Root Compose explicitly supplies the existing Ontop URL to both.
 
 ## Prerequisites and source layout
 

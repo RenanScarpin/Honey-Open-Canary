@@ -1,4 +1,4 @@
-//! Public resource descriptions backed by the local Ontop endpoint.
+//! Public resource descriptions backed by the configured SPARQL endpoint.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -59,7 +59,7 @@ impl Config {
                 && endpoint.password().is_none()
                 && endpoint.query().is_none()
                 && endpoint.fragment().is_none(),
-            "SEMANTIC_ONTOP_URL must be an HTTP(S) endpoint without credentials or query parameters"
+            "SEMANTIC_SPARQL_URL must be an HTTP(S) endpoint without credentials or query parameters"
         );
         Ok(Self {
             deployment: deployment.into(),
@@ -97,7 +97,7 @@ impl Config {
             .map_err(|error| upstream_error(&error))?;
         if response.status() != StatusCode::OK {
             eprintln!(
-                "Ontop returned {} for a resource description",
+                "SPARQL backend returned {} for a resource description",
                 response.status()
             );
             return Err(error(StatusCode::BAD_GATEWAY, "cannot query semantic data"));
@@ -169,7 +169,7 @@ async fn not_found() -> Response {
 }
 
 fn upstream_error(error: &reqwest::Error) -> Response {
-    eprintln!("Ontop resource description failed: {error}");
+    eprintln!("SPARQL resource description failed: {error}");
     if error.is_timeout() {
         self::error(StatusCode::GATEWAY_TIMEOUT, "semantic endpoint timed out")
     } else {

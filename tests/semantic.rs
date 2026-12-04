@@ -221,7 +221,7 @@ async fn unknown_resources_are_404_on_both_routes() {
 }
 
 #[tokio::test]
-async fn invalid_paths_are_404_without_querying_ontop() {
+async fn invalid_paths_are_404_without_querying_backend() {
     let backend = backend(vec![]).await;
     for path in [
         "/data".into(),

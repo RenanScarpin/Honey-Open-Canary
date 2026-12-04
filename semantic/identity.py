@@ -10,13 +10,21 @@ from urllib.parse import urlsplit
 import uuid
 
 
-# Installation-level identities remain independent of the SQL source lifecycle.
-# Cowrie remains the installed capture component in this intermediate fork.
-# Change its software seed together with facts/checker when OpenCanary is installed.
+# Legacy root installation identities remain independent of the SQL source lifecycle.
+# The root stack retains Cowrie facts until cutover; the direct-RDF profile below
+# supplies the replacement's identities without changing legacy templates.
 INFRASTRUCTURE_NAMES = {
     "COWRIE_SOFTWARE_UUID": "software:installed-cowrie-v1",
     "POSTGRESQL_SOFTWARE_UUID": "software:installed-postgresql-v1",
     "ONTOP_SOFTWARE_UUID": "software:installed-ontop-v1",
+    "PRESENTED_ENVIRONMENT_UUID": "environment:presented-v1",
+}
+
+# Explicit opt-in profile for the new deployment. The legacy renderer continues
+# to use its original seeds until the root stack is switched.
+DIRECT_RDF_INFRASTRUCTURE_NAMES = {
+    "OPENCANARY_SOFTWARE_UUID": "software:installed-opencanary-v1",
+    "FUSEKI_SOFTWARE_UUID": "software:installed-fuseki-v1",
     "PRESENTED_ENVIRONMENT_UUID": "environment:presented-v1",
 }
 
@@ -31,9 +39,15 @@ def uuid_v8(namespace, name):
     return str(uuid.UUID(bytes=bytes(digest)))
 
 
-def infrastructure_uuids(deployment):
+def infrastructure_uuids(deployment, profile="cowrie-ontop"):
     """Derive stable component/descriptor UUIDs within the deployment namespace."""
-    return {key: uuid_v8(deployment, name) for key, name in INFRASTRUCTURE_NAMES.items()}
+    if profile == "cowrie-ontop":
+        names = INFRASTRUCTURE_NAMES
+    elif profile == "opencanary-fuseki-v1":
+        names = DIRECT_RDF_INFRASTRUCTURE_NAMES
+    else:
+        raise ValueError("Unknown infrastructure profile")
+    return {key: uuid_v8(deployment, name) for key, name in names.items()}
 
 
 def print_identities(namespace, deployment):

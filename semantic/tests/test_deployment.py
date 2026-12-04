@@ -67,7 +67,7 @@ class ComposeDeployment(unittest.TestCase):
                 self.assertFalse(service.get("ports"), name)
         self.assertEqual(services["web"]["image"], "honey-open-canary:local")
         self.assertEqual(services["web"]["environment"]["BIND"], "0.0.0.0:8373")
-        self.assertEqual(services["web"]["environment"]["SEMANTIC_ONTOP_URL"], "http://ontop:8380/sparql")
+        self.assertEqual(services["web"]["environment"]["SEMANTIC_SPARQL_URL"], "http://ontop:8380/sparql")
         self.assertIn("-Dserver.address=0.0.0.0", services["ontop"]["environment"]["ONTOP_JAVA_ARGS"])
         self.assertEqual(services["cowrie"]["environment"]["POSTGRES_HOST"], "postgres")
         for name in ["postgres-init", "semantic-db-init"]:
@@ -90,7 +90,7 @@ class ComposeDeployment(unittest.TestCase):
         self.assertEqual({port["published"] for port in services["cowrie"]["ports"]}, {"4222", "4223"})
         for name in ["web", "semantic-render", "nginx"]:
             self.assertEqual(services[name]["environment"]["TARGET_HOST"], "canary.test:28443")
-        self.assertEqual(services["nginx"]["environment"]["ONTOP_UPSTREAM"], "http://ontop:8380")
+        self.assertEqual(services["nginx"]["environment"]["SPARQL_UPSTREAM"], "http://ontop:8380/sparql")
         self.assertEqual(services["nginx"]["environment"]["RUST_UPSTREAM"], "http://web:8373")
 
     def test_fixture_has_independent_proxy_ports_and_no_shared_network_namespace(self):

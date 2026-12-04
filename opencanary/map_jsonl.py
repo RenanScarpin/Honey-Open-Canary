@@ -25,6 +25,7 @@ from rdflib.namespace import XSD
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "semantic"))
 from identity import uuid_v8
+from publication_metadata import validate_publication, render_facts
 
 E = Namespace("https://example.org/honeypot/evidence/")
 I = Namespace("https://example.org/honeypot/infrastructure/")
@@ -245,6 +246,12 @@ def build_candidate(manifest_path, output, previous_index=None):
         raise BuildError("candidate output already exists; choose a new directory")
     manifest = strict_json(manifest_path.read_bytes())
     config = binding(manifest)
+    publication = None
+    if 'publication' in manifest:
+        try:
+            publication = validate_publication(manifest['publication'])
+        except ValueError as error:
+            raise BuildError(str(error)) from error
     if "synthetic" in manifest and type(manifest["synthetic"]) is not bool:
         raise BuildError("synthetic must be a boolean when supplied")
     streams = manifest.get("streams")
@@ -295,6 +302,8 @@ def build_candidate(manifest_path, output, previous_index=None):
     if set(baseline) - set(registered):
         raise BuildError("manifest removed a previously accepted stream")
     graph = projection.graph
+    if publication is not None:
+        graph += render_facts(config, publication)
     try:
         turtle = graph.serialize(format="turtle", encoding="utf-8")
         if not isomorphic(graph, Graph().parse(data=turtle, format="turtle")):
@@ -317,6 +326,8 @@ def build_candidate(manifest_path, output, previous_index=None):
             (temporary / "inputs" / f"{stream}.jsonl").write_bytes(raw)
         bundled_manifest = {**config, "synthetic": manifest.get("synthetic", False),
                             "streams": list(registered.values())}
+        if publication is not None:
+            bundled_manifest['publication'] = publication
         for name, data in [("manifest.json", bundled_manifest), ("integrity.json", index), ("report.json", report)]:
             (temporary / name).write_text(json.dumps(data, indent=2, ensure_ascii=True) + "\n", encoding="utf-8")
         for path in temporary.rglob("*"):

@@ -20,8 +20,8 @@ A candidate bundle contains:
 
 | File | Purpose |
 |---|---|
-| snapshot.ttl | Asserted RDF graph; no ontology closure, inferred types or installed-software metadata. |
-| manifest.json | Same explicit identity/stream bindings, with paths pointing to the bundled raw inputs. |
+| snapshot.ttl | Asserted RDF graph; no ontology closure or inferred types. Installation metadata is included only with the explicit publication profile. |
+| manifest.json | Same explicit identity/stream bindings and optional publication profile, with paths pointing to the bundled raw inputs. |
 | inputs/STREAM_UUID.jsonl | Exact source bytes read for this build, including an incomplete trailing fragment if present. |
 | integrity.json | Versioned publication binding, stream node bindings and SHA-256 per completed physical line, including its LF/CRLF bytes. |
 | report.json | Counts, field diagnostics and hashes of the RDF/raw artifacts; status is candidate and published is false. |
@@ -44,6 +44,8 @@ Omitting --previous-index is for a new source or independent first candidate. Th
 The mapper checks exact completed-line hashes at existing coordinates. Truncation, edits, reordering, removed registered streams, changed node bindings or changed publication identities fail the build. File renaming/copying is allowed when the stream identity and bytes remain the same. New streams and appended complete records are allowed. Identical lines at different positions remain distinct occurrences; replaying a complete snapshot does not accumulate records.
 
 Candidate manifests are self-contained: they can be passed back to the mapper to rebuild from archived inputs, without the original input paths. The output directory is immutable through this CLI; use a new directory for every build.
+
+The opt-in [publication metadata profile](PUBLICATION.md) adds OpenCanary/Fuseki version facts and the configured SSH presentation without changing record or observation identities. The original event-only example and its 68-triple golden graph remain unchanged. A publication-profile manifest must agree with the current checked-in software pins and SSH configuration, including when reconstructing an archived bundle.
 
 ## Input handling and diagnostics
 

@@ -51,11 +51,11 @@ server {
     add_header Referrer-Policy           "strict-origin-when-cross-origin"              always;
 
     # Variable upstreams resolve through Docker DNS instead of pinning startup IPs.
-    set $ontop_backend ${ONTOP_UPSTREAM};
+    set $sparql_backend ${SPARQL_UPSTREAM};
     set $rust_backend ${RUST_UPSTREAM};
 
     location = /sparql {
-        proxy_pass            $ontop_backend;
+        proxy_pass            $sparql_backend$is_args$args;
         proxy_set_header      Host              $http_host;
         proxy_set_header      X-Forwarded-Proto $scheme;
         proxy_read_timeout    20s;

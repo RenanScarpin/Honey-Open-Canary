@@ -188,7 +188,9 @@ infrastructure.rq lists the curated software versions and presented environment;
 
 ## Resource descriptions
 
-honey-web serves only the /data/ resource-description routes. TARGET_HOST and SEMANTIC_DEPLOYMENT_ID are required and validated before the server binds; TARGET_HOST must match the publication domain. For standalone execution, SEMANTIC_ONTOP_URL defaults to http://127.0.0.1:8380/sparql and BIND defaults to 127.0.0.1:8373. Compose explicitly sets them to http://ontop:8380/sparql and 0.0.0.0:8373. An explicit endpoint value must be a valid HTTP(S) URL. The server does not require dashboard files, reCAPTCHA settings, stats, wordlists, or a Cowrie log. It can start while Ontop is unavailable; requests then receive the backend errors described below. Paths outside /data/ return 404.
+honey-web serves only the /data/ resource-description routes. TARGET_HOST and SEMANTIC_DEPLOYMENT_ID are required and validated before the server binds; TARGET_HOST must match the publication domain. For standalone execution, SEMANTIC_SPARQL_URL defaults to http://127.0.0.1:3030/ds/sparql and BIND defaults to 127.0.0.1:8373. Root Compose and the legacy fixture explicitly set them to http://ontop:8380/sparql and 0.0.0.0:8373. An explicit endpoint value must be a valid HTTP(S) URL without credentials, query parameters or a fragment. The old SEMANTIC_ONTOP_URL setting produces a startup error requesting its rename. The server does not require dashboard files, reCAPTCHA settings, stats, wordlists, or a Cowrie log. It can start while its SPARQL backend is unavailable; requests then receive the backend errors described below. Paths outside /data/ return 404.
+
+Nginx uses SPARQL_UPSTREAM with the full backend query URL, including its path. Root Compose supplies http://ontop:8380/sparql; the opt-in [OpenCanary/Fuseki profile](../opencanary/PUBLICATION.md) supplies http://fuseki:3030/ds/sparql. The former ONTOP_UPSTREAM setting is rejected with a rename message; its previous origin-only value must also gain the endpoint path. Nginx forwards GET query parameters and POST bodies to the configured path and exposes only /sparql, /data/ and ACME challenges.
 
 The four GET routes are:
 
@@ -205,7 +207,7 @@ A fixed ASK query checks for currently available subject triples before either r
 
 Descriptions contain the resource's outgoing triples and all outgoing triples of its directly attached blank-node facets, retrieved in the same CONSTRUCT request. Current mappings use direct facets; linked named objects remain references and can be dereferenced separately. Artifact descriptions contain metadata, not captured file bytes. The HTTP layer introduces no vocabulary terms, identity changes or SHACL validation. Existence and description are separate live queries, without a cross-query snapshot guarantee.
 
-Turtle (text/turtle) is the default. JSON-LD (application/ld+json) is selected using Accept, including quality weights, wildcards and explicit exclusions. Ontop serializes both formats; Rust forwards the RDF body. The Ontop image includes a pinned full Temurin 11.0.30 runtime because its reduced upstream runtime omits java.net.http, required by the bundled JSON-LD writer. Ontop remains at version 5.5.0.
+Turtle (text/turtle) is the default. JSON-LD (application/ld+json) is selected using Accept, including quality weights, wildcards and explicit exclusions. The SPARQL backend serializes both formats; Rust forwards the RDF body. Both the retained Ontop baseline and the opt-in Fuseki profile have been verified with these formats. The Ontop image includes a pinned full Temurin 11.0.30 runtime because its reduced upstream runtime omits java.net.http, required by the bundled JSON-LD writer. Ontop remains at version 5.5.0.
 
 ```bash
 curl -L 'https://YOUR_PUBLICATION_HOST/data/deployments/DEPLOYMENT_UUID' \

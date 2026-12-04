@@ -125,7 +125,7 @@ services:
       start_period: 60s
       retries: 4
 
-  # Rust server: Ontop-backed RDF resource descriptions
+  # Rust server: SPARQL-backed RDF resource descriptions
   web:
     build: .
     image: honey-open-canary:local
@@ -135,7 +135,7 @@ services:
     environment:
       - TARGET_HOST=${TARGET_HOST}
       - SEMANTIC_DEPLOYMENT_ID=${SEMANTIC_DEPLOYMENT_ID}
-      - SEMANTIC_ONTOP_URL=http://ontop:8380/sparql
+      - SEMANTIC_SPARQL_URL=http://ontop:8380/sparql
       - BIND=0.0.0.0:8373
 
   # Nginx: routes ports 80 and 443 by Host header
@@ -144,7 +144,7 @@ services:
     restart: unless-stopped
     environment:
       TARGET_HOST: ${TARGET_HOST}
-      ONTOP_UPSTREAM: http://ontop:8380
+      SPARQL_UPSTREAM: http://ontop:8380/sparql
       RUST_UPSTREAM: http://web:8373
     ports:
       - "${PROXY_BIND_ADDRESS:-127.0.0.1}:${PROXY_HTTP_PORT:-18080}:80"

@@ -73,7 +73,7 @@ services:
       context: ../../nginx
     environment:
       TARGET_HOST: honey.test:${HONEY_SEMANTIC_TEST_HTTPS_PORT:-19443}
-      ONTOP_UPSTREAM: http://ontop:8380
+      SPARQL_UPSTREAM: http://ontop:8380/sparql
       RUST_UPSTREAM: http://web:8373
     ports:
       - "127.0.0.1:${HONEY_SEMANTIC_TEST_HTTP_PORT:-19080}:80"
@@ -93,7 +93,7 @@ services:
       BIND: 0.0.0.0:8373
       TARGET_HOST: honey.test:${HONEY_SEMANTIC_TEST_HTTPS_PORT:-19443}
       SEMANTIC_DEPLOYMENT_ID: 5dc6ee46-12a8-421c-b901-1ae2d69aca1f
-      SEMANTIC_ONTOP_URL: http://ontop:8380/sparql
+      SEMANTIC_SPARQL_URL: http://ontop:8380/sparql
     depends_on:
       ontop:
         condition: service_healthy

@@ -3,9 +3,16 @@ set -e
 
 : "${TARGET_HOST:?Set TARGET_HOST to the publication hostname and optional HTTPS port}"
 PUBLIC_HOSTNAME=${TARGET_HOST%%:*}
-ONTOP_UPSTREAM=${ONTOP_UPSTREAM:-http://ontop:8380}
+if [ "${ONTOP_UPSTREAM+x}" = x ]; then
+    echo 'Rename ONTOP_UPSTREAM to SPARQL_UPSTREAM (full query URL)' >&2
+    exit 1
+fi
+SPARQL_UPSTREAM=${SPARQL_UPSTREAM:-http://fuseki:3030/ds/sparql}
+case "$SPARQL_UPSTREAM" in
+    *\?*|*\#*) echo 'SPARQL_UPSTREAM must not contain a query or fragment' >&2; exit 1 ;;
+esac
 RUST_UPSTREAM=${RUST_UPSTREAM:-http://web:8373}
-export PUBLIC_HOSTNAME ONTOP_UPSTREAM RUST_UPSTREAM
+export PUBLIC_HOSTNAME SPARQL_UPSTREAM RUST_UPSTREAM
 
 CERT_DIR="/etc/letsencrypt/live/${PUBLIC_HOSTNAME}"
 SELFSIGNED_DIR="/etc/nginx/ssl"
@@ -26,7 +33,7 @@ render_conf() {
 
     # Substitute only our env vars; nginx variables like $host stay untouched
     # shellcheck disable=SC2016
-    envsubst '${TARGET_HOST} ${PUBLIC_HOSTNAME} ${CERT_PATH} ${ONTOP_UPSTREAM} ${RUST_UPSTREAM}' \
+    envsubst '${TARGET_HOST} ${PUBLIC_HOSTNAME} ${CERT_PATH} ${SPARQL_UPSTREAM} ${RUST_UPSTREAM}' \
         < /etc/nginx/templates/default.conf.template \
         > /etc/nginx/conf.d/default.conf
 }

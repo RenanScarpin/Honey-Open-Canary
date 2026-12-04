@@ -11,7 +11,7 @@ One JVM owns the TDB2 directory and serves two interfaces:
 | Public SPARQL query | 3030, `/ds/sparql` | Read-only view of the effective default graph. |
 | Administrative control | 3031, `/state` and `/publish` | Bearer token required; use only the internal network or host loopback. |
 
-For the standalone implementation both ports bind to host loopback with independent configurable ports. No UI, SPARQL Update or Graph Store write service is configured. Future Nginx integration must forward only the query endpoint; do not route the control port publicly.
+For the standalone implementation both ports bind to host loopback with independent configurable ports. No UI, SPARQL Update or Graph Store write service is configured. The opt-in [publication web overlay](../../opencanary/PUBLICATION.md) forwards only the query endpoint through Nginx; it does not route the control port publicly.
 
 The default graph contains asserted RDF, the local ontology/import closure and materialized Jena RDFS entailments. The accepted integrity index and publication revision are stored in a separate private TDB2 graph. A Jena read-only filtered dataset view exposes only the default graph, including for explicit GRAPH/FROM requests. Integrity metadata is available only through authenticated control access.
 
@@ -105,7 +105,7 @@ unset ALLOW_TEST_FAULTS
 
 The test checks snapshot visibility during a paused write, accepted-index consistency, stale revisions, raw/RDF tampering, rollback/crash recovery, lost-response reconciliation, duplicate-free rebuilt graphs, metadata privacy and public write rejection. It starts only this Fuseki service; it does not rerun the old PostgreSQL/Ontop/Rust/Nginx fixture or live OpenCanary capture test.
 
-The next stage adapts Rust/backend naming, software metadata and publication configuration. The root stack and public URLs have not been switched by step 6.
+Step 7 adds [backend-neutral Rust/Nginx settings, explicit software metadata and a focused web integration](../../opencanary/PUBLICATION.md). The root stack and public URLs remain on the baseline until the cutover step.
 
 ## Verified result
 
