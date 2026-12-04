@@ -1,6 +1,6 @@
 # Fuseki backend proof
 
-Step 4 of the OpenCanary direct-RDF plan is implemented in [proof/](proof/). This is an isolated backend/inference proof, not a production cutover. The root PostgreSQL–Ontop–Rust–Nginx stack, current software facts and the standalone OpenCanary capture container are unchanged.
+Step 4 of the OpenCanary direct-RDF plan is implemented in [proof/](proof/). This is an isolated backend/inference proof, not a production cutover. The root stack now uses OpenCanary and the transactional Fuseki publisher; this separate historical proof remains available for focused inference diagnostics.
 
 The proof uses Apache Jena Fuseki **6.3.0**, its Fuseki Main command (no administration UI), Java 21 and persistent TDB2 storage. [The lock](proof/upstream.lock.json) pins the official archive's SHA-512 and the Java image digest. The Dockerfile verifies the archive before using its bundled dependencies; it does not resolve additional Maven artifacts. The proof image includes the JDK to compile the small offline loader; runtime image minimization is outside this proof.
 
@@ -63,7 +63,7 @@ docker compose -f fuseki/proof/compose.yml down --volumes --remove-orphans
 
 On 2026-12-04, the build, offline import resolution and all eight focused endpoint tests passed. The import closure contained 19 local files (five application ontology modules and 14 cached external documents). The loader reported 68 example triples, five diagnostic probe triples, 15,338 schema triples and 24,796 effective triples. TDB2 retained the effective dataset and inferred query results across server recreation. JSON-LD and Turtle matched for all 15 local instance IRIs, and attempted writes were rejected.
 
-The existing PostgreSQL/Ontop integration suite and OpenCanary live-capture suite were not repeated. The deterministic [JSONL-to-RDF candidate mapper](../opencanary/MAPPER.md) is now implemented against the mapping contract. The separate [transactional publication service](publication/README.md) now implements controlled snapshot replacement and accepted-state recovery. The root service switch remains for a later stage.
+The existing PostgreSQL/Ontop integration suite and OpenCanary live-capture suite were not repeated. The deterministic [JSONL-to-RDF candidate mapper](../opencanary/MAPPER.md) is now implemented against the mapping contract. The separate [transactional publication service](publication/README.md) now implements controlled snapshot replacement and accepted-state recovery. The root service switch is complete, and the [full pipeline acceptance](../opencanary/acceptance/README.md) checks live capture and publication together.
 
 ## Upstream references
 

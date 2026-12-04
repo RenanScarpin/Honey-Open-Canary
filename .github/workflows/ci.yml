@@ -66,7 +66,7 @@ jobs:
       - name: install semantic test requirements
         run: |
           python3 -m venv semantic/.venv
-          semantic/.venv/bin/python -m pip install -r semantic/requirements.txt
+          semantic/.venv/bin/python -m pip install -r semantic/requirements.txt -r opencanary/tests/requirements.txt
       - name: prepare imports and verify offline resolution
         run: |
           semantic/.venv/bin/python semantic/dependencies.py
@@ -75,25 +75,17 @@ jobs:
         run: |
           semantic/.venv/bin/python -m unittest discover -s opencanary/tests -p 'test_*.py' -v
           semantic/.venv/bin/python fuseki/proof/prepare.py
-      - name: start isolated RDF publication fixture
+      - name: accept controlled SSH capture through the root publication stack
         env:
-          SNAPSHOT_TOKEN: ci-disposable-control-token
-        run: docker compose -f fuseki/publication/compose.yml -f fuseki/publication/compose.web.yml up -d --build
-      - name: query and dereference every local instance
-        env:
-          SNAPSHOT_TOKEN: ci-disposable-control-token
-          HONEY_PUBLICATION_WEB: "1"
-        run: semantic/.venv/bin/python -m unittest discover -s fuseki/publication/tests -p test_web.py -v
-      - name: show fixture logs on failure
+          HONEY_OPENCANARY_ACCEPTANCE: "1"
+          HONEY_ACCEPTANCE_ARTIFACTS: opencanary/generated/ci-acceptance
+        run: semantic/.venv/bin/python -m unittest discover -s opencanary/acceptance -p test_pipeline.py -v
+      - name: show acceptance diagnostics on failure
         if: failure()
-        env:
-          SNAPSHOT_TOKEN: ci-disposable-control-token
-        run: docker compose -f fuseki/publication/compose.yml -f fuseki/publication/compose.web.yml logs --no-color
-      - name: remove isolated fixture and volumes
-        if: always()
-        env:
-          SNAPSHOT_TOKEN: ci-disposable-control-token
-        run: docker compose -f fuseki/publication/compose.yml -f fuseki/publication/compose.web.yml down --volumes --remove-orphans
+        run: |
+          for file in opencanary/generated/ci-acceptance/summary.json opencanary/generated/ci-acceptance/failure.log; do
+            if [ -f "$file" ]; then cat "$file"; fi
+          done
 
   shell:
     runs-on: ubuntu-24.04

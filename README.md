@@ -85,7 +85,7 @@ semantic/.venv/bin/python -m unittest discover -s opencanary/tests -p 'test_*.py
 python3 -m unittest discover -s semantic/tests -p test_deployment.py -v
 ```
 
-Live capture, publication crash tests and web integration are opt-in. [The web profile guide](opencanary/PUBLICATION.md) describes a fresh isolated Fuseki/Rust/Nginx fixture checking every local instance IRI through 303 and both RDF formats. CI runs it with the offline mapper/publisher tests and retained Rust tests. Run costly integrations only when affected inputs change. The complete live-capture-to-publication acceptance and federation demonstration are subsequent steps.
+The [full acceptance test](opencanary/acceptance/README.md) now covers controlled SSH capture, the [broader artificial fixture](opencanary/fixtures/README.md), publication/replacement, inference and every local instance IRI through 303 and both RDF formats. It owns one fresh root Compose project and cleans it up. CI runs it with the offline mapper/publisher tests and retained Rust tests. Narrower capture, web and transaction crash tests remain opt-in diagnostics. Run costly integrations only when affected inputs change. The two-endpoint federation demonstration is the next stage.
 
 ## Existing deployments
 

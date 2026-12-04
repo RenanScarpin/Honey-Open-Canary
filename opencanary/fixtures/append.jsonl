@@ -1,0 +1,1 @@
+{"node_id": "acceptance-synthetic-ssh", "logtype": 4002, "logdata": {"USERNAME": "appended-only", "PASSWORD": "append-fixture-password"}, "src_host": "198.51.100.77", "src_port": 42000, "dst_host": "192.0.2.10", "dst_port": 2222, "utc_time": "2026-01-01 00:00:00.000001", "local_time": "2026-01-01 00:00:00.000001", "local_time_adjusted": "2026-01-01 00:00:00.000001"}

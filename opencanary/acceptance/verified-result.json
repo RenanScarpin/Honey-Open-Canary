@@ -1,0 +1,19 @@
+{
+  "verified_on": "2026-12-04",
+  "scope": "Local isolated root-stack acceptance; not two-endpoint federation",
+  "project": "honey-acceptance-87cd6edb0b04",
+  "status": "passed",
+  "synthetic_stream": "8c3a56d2-56d3-42b4-bca6-8b42a3be7c72",
+  "controlled_live_stream": "66d41436-4255-48ba-8b36-c24c89a172fc",
+  "initial_instance_iris": 45,
+  "final_instance_iris": 49,
+  "initial_published_records": 12,
+  "final_published_records": 13,
+  "native_supported_events": 3,
+  "initial_revision": 1,
+  "final_revision": 2,
+  "asserted_triples": 242,
+  "effective_triples": 25244,
+  "active_schema_sha256": "2de805478da7cacf89d1d1271cf86effdb526fb37cb18cacbe85c0e685a946a0",
+  "candidate_id": "b385df932a85ed890f9667206125d0183db0ea4da2df15f61a55bda3f90c00a7"
+}
