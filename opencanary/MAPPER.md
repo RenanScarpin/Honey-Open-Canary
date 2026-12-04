@@ -39,7 +39,7 @@ semantic/.venv/bin/python opencanary/map_jsonl.py \
   --output /absolute/path/to/new-candidate
 ```
 
-Omitting --previous-index is for a new source or independent first candidate. The mapper cannot determine whether an arbitrary index was actually published. Step 6's publisher must select the authoritative accepted baseline and promote the new index only after successful publication. Creating this bundle does not advance accepted state.
+Omitting --previous-index is for a new source or independent first candidate. The mapper cannot determine whether an arbitrary index was actually published. The [transactional publisher](../fuseki/publication/README.md) selects the authoritative accepted baseline from TDB2 and commits the new index with the dataset in one transaction. Creating this bundle does not advance accepted state.
 
 The mapper checks exact completed-line hashes at existing coordinates. Truncation, edits, reordering, removed registered streams, changed node bindings or changed publication identities fail the build. File renaming/copying is allowed when the stream identity and bytes remain the same. New streams and appended complete records are allowed. Identical lines at different positions remain distinct occurrences; replaying a complete snapshot does not accumulate records.
 
@@ -66,4 +66,4 @@ semantic/.venv/bin/python -m unittest discover -s opencanary/tests -p test_rdf_c
 
 The tests check the full golden RDF graph and identity vectors, input replay/relocation, appends, identical occurrences, multiple streams, physical coordinates, partial lines, field distinctions, IP/port validation, strict JSON, escaped values, conflicts, private output permissions, serialization failures and CLI behavior. They require no running containers or backend.
 
-Next is step 6: validate and publish a complete candidate through the chosen Fuseki/RDFS policy, preserving the last valid published dataset and committing accepted integrity state only with successful publication. Until that stage is implemented, a successful mapper run is not a deployment or a published endpoint update.
+Step 6 is implemented by the [transactional publisher](../fuseki/publication/README.md). A mapper-only success still creates an unpublished candidate; use the separate publisher to validate and commit it through the selected Fuseki/RDFS policy.

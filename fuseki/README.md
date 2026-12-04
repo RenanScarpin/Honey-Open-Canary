@@ -63,7 +63,7 @@ docker compose -f fuseki/proof/compose.yml down --volumes --remove-orphans
 
 On 2026-12-04, the build, offline import resolution and all eight focused endpoint tests passed. The import closure contained 19 local files (five application ontology modules and 14 cached external documents). The loader reported 68 example triples, five diagnostic probe triples, 15,338 schema triples and 24,796 effective triples. TDB2 retained the effective dataset and inferred query results across server recreation. JSON-LD and Turtle matched for all 15 local instance IRIs, and attempted writes were rejected.
 
-The existing PostgreSQL/Ontop integration suite and OpenCanary live-capture suite were not repeated. The deterministic [JSONL-to-RDF candidate mapper](../opencanary/MAPPER.md) is now implemented against the mapping contract. Controlled snapshot publication and the service switch remain for the later stages.
+The existing PostgreSQL/Ontop integration suite and OpenCanary live-capture suite were not repeated. The deterministic [JSONL-to-RDF candidate mapper](../opencanary/MAPPER.md) is now implemented against the mapping contract. The separate [transactional publication service](publication/README.md) now implements controlled snapshot replacement and accepted-state recovery. The root service switch remains for a later stage.
 
 ## Upstream references
 
