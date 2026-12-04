@@ -1,0 +1,33 @@
+# Standalone capture validation; deliberately separate from the Cowrie publication stack.
+name: honey-open-canary-capture
+services:
+  opencanary:
+    platform: linux/amd64
+    build: .
+    image: honey-open-canary-capture:0.9.10
+    init: true
+    user: "10001:10001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    ports:
+      - "${OPENCANARY_BIND_ADDRESS:-127.0.0.1}:${OPENCANARY_SSH_PORT:-3222}:2222"
+    volumes:
+      - ssh-keys:/var/lib/opencanary/keys
+      - capture-logs:/var/log/opencanary
+    tmpfs:
+      - /run/opencanary:uid=10001,gid=10001,mode=0700
+      - /tmp:mode=1777
+    healthcheck:
+      # Inspect the listener without manufacturing SSH capture records.
+      test: ["CMD", "python", "-c", "from pathlib import Path; assert any(row.split()[1].endswith(':08AE') and row.split()[3] == '0A' for row in Path('/proc/net/tcp').read_text().splitlines()[1:])"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+networks:
+  default:
+    driver: bridge
+volumes:
+  ssh-keys:
+  capture-logs:

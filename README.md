@@ -4,7 +4,9 @@ Publishes honeypot records through a read-only SPARQL endpoint and dereferenceab
 
 **Publication stack:** PostgreSQL → Ontop → Rust `honey-web` → Nginx HTTPS.
 
-This fork currently retains **Cowrie 3.1.2 as a temporary SSH/Telnet capture baseline**, including its PostgreSQL adapter and `honey-import` binary. OpenCanary is not installed yet. Its later replacement will use SSH only; the current metadata truthfully describes Cowrie.
+This fork currently retains **Cowrie 3.1.2 as a temporary SSH/Telnet capture baseline**, including its PostgreSQL adapter and `honey-import` binary. The root stack does not run OpenCanary yet. Its later replacement will use SSH only; the current metadata truthfully describes Cowrie.
+
+The selected OpenCanary release, dependency pins, SSH capture contract and independently tested capture container are documented in [opencanary/README.md](opencanary/README.md). The standalone container prepares the replacement; the root publication stack still uses Cowrie.
 
 The publication services run independently of capture. They need no dashboard, stats/campaign workers, wordlists, Bloom filters, GeoIP downloads, or their files and volumes. Rust serves `/data/` descriptions by querying Ontop and does not connect to PostgreSQL.
 

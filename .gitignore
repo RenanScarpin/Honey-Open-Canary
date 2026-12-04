@@ -3,3 +3,4 @@ cowrie/var/
 wordlists/
 /target
 __pycache__/
+/opencanary/.venv/
