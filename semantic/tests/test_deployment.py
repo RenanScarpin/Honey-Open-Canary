@@ -7,7 +7,6 @@ import shlex
 import subprocess
 import tempfile
 import unittest
-from urllib.parse import parse_qs, urlsplit
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -26,17 +25,16 @@ class ComposeDeployment(unittest.TestCase):
 
     def config(self, fixture=False, **overrides):
         values = {
-            "POSTGRES_DB": "fixture", "POSTGRES_USER": "fixture_admin",
-            "POSTGRES_PASSWORD": "fixture-admin-only", "SEMANTIC_DB_PASSWORD": "fixture-reader-only",
+            "SNAPSHOT_TOKEN": "fixture-control-only",
             "TARGET_HOST": "canary.test:18443",
             "SEMANTIC_DEPLOYMENT_ID": "5dc6ee46-12a8-421c-b901-1ae2d69aca1f",
             "SEMANTIC_SOURCE_NAMESPACE_UUID": "80cead13-5025-4ead-a92c-9665ff343342",
         }
         values.update(overrides)
-        prefixes = ("POSTGRES_", "SEMANTIC_", "PROXY_", "COWRIE_", "COMPOSE_", "HONEY_SEMANTIC_TEST_")
+        prefixes = ("POSTGRES_", "SEMANTIC_", "PROXY_", "OPENCANARY_", "SNAPSHOT_", "COMPOSE_", "HONEY_SEMANTIC_TEST_")
         env = {key: value for key, value in os.environ.items()
                if key != "TARGET_HOST" and not key.startswith(prefixes)}
-        source = ROOT / ("semantic/tests/compose.yml" if fixture else "docker-compose.yml")
+        source = ROOT / "docker-compose.yml"
         with tempfile.TemporaryDirectory() as directory:
             folder = Path(directory)
             env_file = folder / ".env"
@@ -53,58 +51,30 @@ class ComposeDeployment(unittest.TestCase):
         config = self.config()
         self.assertEqual(config["name"], "honey-open-canary")
         services = config["services"]
-        self.assertEqual(set(services), {
-            "postgres", "postgres-init", "cowrie", "semantic-db-init", "semantic-render",
-            "ontop", "web", "nginx", "certbot",
-        })
-        self.assertEqual(set(config["volumes"]), {"postgres-data", "semantic-rendered"})
-        self.assertEqual(config["networks"]["default"]["driver"], "bridge")
-        self.assertEqual(config["networks"]["default"]["name"], "honey-open-canary_default")
+        self.assertEqual(set(services), {'opencanary', 'publisher', 'fuseki', 'web', 'nginx', 'certbot'})
+        self.assertEqual(set(config['volumes']), {'ssh-keys', 'capture-logs', 'publication-data', 'candidates'})
         for name, service in services.items():
-            self.assertNotIn("container_name", service, name)
-            self.assertNotIn("network_mode", service, name)
-            if name not in {"nginx", "cowrie"}:
-                self.assertFalse(service.get("ports"), name)
+            self.assertNotIn('container_name', service)
+            self.assertNotIn('network_mode', service)
+            if name not in {'nginx', 'opencanary'}:self.assertFalse(service.get('ports'), name)
+        self.assertEqual(services['fuseki']['environment']['ALLOW_TEST_FAULTS'], '0')
+        self.assertEqual(services['publisher']['profiles'], ['publication-admin'])
+        logs = next(v for v in services['publisher']['volumes'] if v['target'] == '/capture')
+        self.assertTrue(logs['read_only'])
         self.assertEqual(services["web"]["image"], "honey-open-canary:local")
         self.assertEqual(services["web"]["environment"]["BIND"], "0.0.0.0:8373")
-        self.assertEqual(services["web"]["environment"]["SEMANTIC_SPARQL_URL"], "http://ontop:8380/sparql")
-        self.assertIn("-Dserver.address=0.0.0.0", services["ontop"]["environment"]["ONTOP_JAVA_ARGS"])
-        self.assertEqual(services["cowrie"]["environment"]["POSTGRES_HOST"], "postgres")
-        for name in ["postgres-init", "semantic-db-init"]:
-            self.assertEqual(services[name]["command"][:4], ["-h", "postgres", "-p", "5432"])
-        for volume in services["ontop"]["volumes"]:
-            self.assertTrue(volume["read_only"])
-        url = next(line.split("=", 1)[1] for line in (ROOT / "semantic/ontop.properties.example").read_text().splitlines()
-                   if line.startswith("jdbc.url="))
-        parsed = urlsplit(url.removeprefix("jdbc:"))
-        self.assertEqual(parsed.hostname, "postgres")
-        self.assertEqual(parse_qs(parsed.query)["readOnly"], ["true"])
-        self.assertEqual(parse_qs(parsed.query)["readOnlyMode"], ["always"])
-
+        self.assertEqual(services["web"]["environment"]["SEMANTIC_SPARQL_URL"], "http://fuseki:3030/ds/sparql")
     def test_published_ports_and_publication_authority_are_configurable(self):
         services = self.config(PROXY_BIND_ADDRESS="0.0.0.0", PROXY_HTTP_PORT="28080",
-                               PROXY_HTTPS_PORT="28443", COWRIE_SSH_PORT="4222",
-                               COWRIE_TELNET_PORT="4223", TARGET_HOST="canary.test:28443")["services"]
+                               PROXY_HTTPS_PORT="28443", OPENCANARY_SSH_PORT="4222", TARGET_HOST="canary.test:28443")["services"]
         ports = {(port["target"], port["published"], port["host_ip"]) for port in services["nginx"]["ports"]}
         self.assertEqual(ports, {(80, "28080", "0.0.0.0"), (443, "28443", "0.0.0.0")})
-        self.assertEqual({port["published"] for port in services["cowrie"]["ports"]}, {"4222", "4223"})
-        for name in ["web", "semantic-render", "nginx"]:
+        self.assertEqual({port["published"] for port in services["opencanary"]["ports"]}, {"4222"})
+        for name in ["web", "nginx"]:
             self.assertEqual(services[name]["environment"]["TARGET_HOST"], "canary.test:28443")
-        self.assertEqual(services["nginx"]["environment"]["SPARQL_UPSTREAM"], "http://ontop:8380/sparql")
+        self.assertEqual(services["nginx"]["environment"]["SPARQL_UPSTREAM"], "http://fuseki:3030/ds/sparql")
         self.assertEqual(services["nginx"]["environment"]["RUST_UPSTREAM"], "http://web:8373")
 
-    def test_fixture_has_independent_proxy_ports_and_no_shared_network_namespace(self):
-        config = self.config(fixture=True, HONEY_SEMANTIC_TEST_HTTP_PORT="29080",
-                             HONEY_SEMANTIC_TEST_HTTPS_PORT="29443")
-        self.assertEqual(config["name"], "honey-open-canary-semantic-test")
-        for name, service in config["services"].items():
-            self.assertNotIn("network_mode", service, name)
-            if name != "nginx":
-                self.assertFalse(service.get("ports"), name)
-        ports = config["services"]["nginx"]["ports"]
-        self.assertEqual({port["published"] for port in ports}, {"29080", "29443"})
-        for name in ["render", "web", "nginx"]:
-            self.assertEqual(config["services"][name]["environment"]["TARGET_HOST"], "honey.test:29443")
 
 
 class CertificateCommands(unittest.TestCase):

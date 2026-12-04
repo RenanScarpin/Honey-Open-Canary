@@ -1,6 +1,6 @@
 # Transactional snapshot publication
 
-This implements step 6 for the OpenCanary direct-RDF strategy. It is a separate Fuseki service, not a cutover of the root Cowrie/PostgreSQL/Ontop stack. It reuses the pinned Fuseki 6.3.0/Java image and the offline import closure from the step-4 proof. No diagnostic reasoning probes are loaded into published snapshots.
+This implements step 6 for the OpenCanary direct-RDF strategy. It is also used by the root OpenCanary stack after step 8. It reuses the pinned Fuseki 6.3.0/Java image and the offline import closure from the step-4 proof. No diagnostic reasoning probes are loaded into published snapshots.
 
 ## Commit boundary
 
@@ -105,7 +105,7 @@ unset ALLOW_TEST_FAULTS
 
 The test checks snapshot visibility during a paused write, accepted-index consistency, stale revisions, raw/RDF tampering, rollback/crash recovery, lost-response reconciliation, duplicate-free rebuilt graphs, metadata privacy and public write rejection. It starts only this Fuseki service; it does not rerun the old PostgreSQL/Ontop/Rust/Nginx fixture or live OpenCanary capture test.
 
-Step 7 adds [backend-neutral Rust/Nginx settings, explicit software metadata and a focused web integration](../../opencanary/PUBLICATION.md). The root stack and public URLs remain on the baseline until the cutover step.
+Step 7 adds [backend-neutral Rust/Nginx settings, explicit software metadata and a focused web integration](../../opencanary/PUBLICATION.md). Step 8 wires these services into root Compose and removes the legacy backend.
 
 ## Verified result
 

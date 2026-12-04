@@ -52,7 +52,7 @@ Every eligible record produces exactly one SourceRecord and one observation of t
 - Deployment: `a infra:HoneypotDeployment`; `infra:deploymentIdentifier` canonical D as xsd:string.
 - Observation: explicit class below; `evidence:supportedByRecord` the record; `evidence:observedAtDeployment` B; valid available `evidence:observedAtTime` as xsd:dateTime.
 
-Do not assert PROV generation/derivation, an observing activity, independently identified interactions or causation just because a record supports an observation. Software/persona metadata is configured separately during cutover; this example must not change current Cowrie facts.
+Do not assert PROV generation/derivation, an observing activity, independently identified interactions or causation just because a record supports an observation. Software/persona metadata is configured separately by the publication profile; this event-only example remains unchanged.
 
 ## Event and field mappings
 

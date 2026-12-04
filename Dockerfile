@@ -5,9 +5,9 @@ COPY Cargo.toml Cargo.lock ./
 COPY src src
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/src/target \
-    cargo build --release --locked --bin honey-web --bin honey-import \
+    cargo build --release --locked --bin honey-web \
     && mkdir /out \
-    && cp target/release/honey-web target/release/honey-import /out/
+    && cp target/release/honey-web /out/
 
 FROM debian:trixie-slim
 RUN apt-get update \

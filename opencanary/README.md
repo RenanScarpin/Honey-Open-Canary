@@ -1,6 +1,6 @@
 # OpenCanary SSH capture contract — version 1
 
-This directory records the decisions for the OpenCanary replacement. The root stack still uses Cowrie; its services, schema, mappings, deployment identity and software facts have not been switched. The opt-in [OpenCanary/Fuseki publication profile](PUBLICATION.md) supplies the replacement's metadata and Rust/Nginx wiring independently. The capture contract is based on inspected release source and distribution artifacts and has been checked against a controlled live password attempt in the standalone capture container. This container remains separate from the Cowrie publication stack.
+This directory records the decisions for the OpenCanary replacement. The root stack now uses OpenCanary, the explicit RDF publisher and Fuseki; the Cowrie implementation has been removed. The opt-in [OpenCanary/Fuseki publication profile](PUBLICATION.md) supplies the replacement's metadata and Rust/Nginx wiring independently. The capture contract is based on inspected release source and distribution artifacts and has been checked against a controlled live password attempt in the standalone capture container. The standalone capture fixture remains available for focused producer tests.
 
 ## Release and dependency pins
 
@@ -75,9 +75,9 @@ The deterministic UUID algorithm stays unchanged. New OpenCanary records will us
 
 ## Run the standalone capture container
 
-The root Compose stack and its Cowrie capture are unchanged. This separate Compose file has its own project/network and only two capture volumes. Its configuration is baked into the image; changing opencanary.conf requires a rebuild.
+The root Compose stack now includes this capture service. This separate Compose file has its own project/network and only two capture volumes. Its configuration is baked into the image; changing opencanary.conf requires a rebuild.
 
-From the repository root, choose a free SSH port (4222 below avoids the temporary Cowrie default):
+From the repository root, choose a free SSH port (4222 below avoids the root capture default):
 
 ```bash
 export COMPOSE_PROJECT_NAME=honey-open-canary-capture
@@ -114,7 +114,7 @@ docker compose -f opencanary/compose.yml down --volumes --remove-orphans
 
 Validation on 2026-12-04: the pinned image built, pip check passed, the controlled login emitted 4000/4001/4002, password authentication was rejected, and the JSONL values matched the documented field types. Both subsequent container recreation and socket inspection passed: only TCP 2222 was listening (apart from Docker's embedded DNS), with stable host keys and preserved prior records. Credential/banner values were JSON strings and ports were integers. No authentication result or SESSION field appeared in the password-attempt record. This establishes the ASCII password-attempt path exercised by the test; arbitrary non-UTF-8 credentials remain outside the verified contract.
 
-The direct RDF strategy uses native JSONL as the source of truth, generates deterministic RDF snapshots, and publishes them through Fuseki. The mapping contract and synthetic expected examples are in [contract/mapping-v1.md](contract/mapping-v1.md); the offline [JSONL-to-RDF candidate mapper](MAPPER.md) builds private snapshots without publishing them. The separate [transactional publisher](../fuseki/publication/README.md) validates and commits those candidates to its isolated Fuseki service. The opt-in [publication metadata and web profile](PUBLICATION.md) supplies OpenCanary/Fuseki configuration facts and connects Rust/Nginx. The isolated [Fuseki backend and RDFS-policy proof](../fuseki/README.md) is also available. Root publication mappings, reader grants, persistent identities and software facts still describe the temporary Cowrie baseline until cutover.
+The direct RDF strategy uses native JSONL as the source of truth, generates deterministic RDF snapshots, and publishes them through Fuseki. The mapping contract and synthetic expected examples are in [contract/mapping-v1.md](contract/mapping-v1.md); the offline [JSONL-to-RDF candidate mapper](MAPPER.md) builds private snapshots without publishing them. The separate [transactional publisher](../fuseki/publication/README.md) validates and commits those candidates to its isolated Fuseki service. The opt-in [publication metadata and web profile](PUBLICATION.md) supplies OpenCanary/Fuseki configuration facts and connects Rust/Nginx. The isolated [Fuseki backend and RDFS-policy proof](../fuseki/README.md) is also available. Root publication now uses this profile; PostgreSQL/Ontop mappings and reader grants have been removed.
 
 ## Reviewed upstream sources
 

@@ -1,0 +1,13 @@
+FROM python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+WORKDIR /app
+COPY semantic/requirements.txt /app/semantic/requirements.txt
+RUN pip install --no-cache-dir -r /app/semantic/requirements.txt \
+    && groupadd --gid 10001 publisher \
+    && useradd --uid 10001 --gid 10001 --create-home publisher \
+    && mkdir /candidates && chown 10001:10001 /candidates
+COPY semantic/identity.py /app/semantic/identity.py
+COPY opencanary/*.py opencanary/opencanary.conf opencanary/upstream.lock.json /app/opencanary/
+COPY fuseki/proof/upstream.lock.json /app/fuseki/proof/upstream.lock.json
+USER 10001:10001
+ENTRYPOINT ["python", "/app/opencanary/publish_snapshot.py"]

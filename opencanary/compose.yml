@@ -1,4 +1,4 @@
-# Standalone capture validation; deliberately separate from the Cowrie publication stack.
+# Standalone capture validation; separate from the complete publication stack.
 name: honey-open-canary-capture
 services:
   opencanary:

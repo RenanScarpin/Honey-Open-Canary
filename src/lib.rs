@@ -1,5 +1,3 @@
-pub mod cowrie;
-pub mod db;
 pub mod semantic;
 
 pub fn env_or(key: &str, default: &str) -> String {

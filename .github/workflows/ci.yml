@@ -19,19 +19,6 @@ env:
 jobs:
   rust:
     runs-on: ubuntu-24.04
-    services:
-      postgres:
-        image: postgres:17
-        env:
-          POSTGRES_USER: cowrie
-          POSTGRES_PASSWORD: cowrie
-          POSTGRES_DB: cowrie_test
-        ports: ["5432:5432"]
-        options: >-
-          --health-cmd "pg_isready -U cowrie" --health-interval 5s
-          --health-timeout 5s --health-retries 10
-    env:
-      HONEY_TEST_PG: host=127.0.0.1 port=5432 user=cowrie password=cowrie dbname=cowrie_test
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: |
@@ -49,21 +36,13 @@ jobs:
       - name: validate private Compose wiring and certificate commands
         run: python3 -m unittest discover -s semantic/tests -p test_deployment.py -v
       - run: docker build --tag honey-open-canary:ci .
-      - name: binaries run in the runtime image
-        run: |
-          set -eu
-          status=0
-          docker run --rm --entrypoint honey-import honey-open-canary:ci || status=$?
-          test "$status" -eq 2
-      - name: runtime image contains only the retained application binaries
+      - name: runtime image contains only the description server
         run: |
           docker run --rm --entrypoint sh honey-open-canary:ci -ec '
             test -x /usr/local/bin/honey-web
-            test -x /usr/local/bin/honey-import
-            for removed in honey-stats honey-wordlists honey-bloom stats-gen.sh wordlist-gen.sh; do
-              test ! -e "/usr/local/bin/$removed"
-            done
+            test ! -e /usr/local/bin/honey-import
           '
+      - run: docker build -f opencanary/Dockerfile.publisher --tag honey-publisher:ci .
 
   semantic:
     runs-on: ubuntu-24.04
@@ -92,29 +71,32 @@ jobs:
         run: |
           semantic/.venv/bin/python semantic/dependencies.py
           semantic/.venv/bin/python semantic/dependencies.py --offline
-      - name: run offline publication checks
+      - name: check mapping, identities and publication offline
         run: |
-          semantic/.venv/bin/python -m unittest discover -s semantic/tests -p test_contract.py -v
-          semantic/.venv/bin/python semantic/tests/configure.py
-          semantic/.venv/bin/python semantic/check_config.py \
-            --mapping semantic/generated/test/mapping.ttl \
-            --facts semantic/generated/test/facts.ttl \
-            --properties semantic/tests/ontop.properties --target-host honey.test:19443
-      - name: start isolated PostgreSQL, Ontop, Rust and Nginx fixture
-        run: docker compose -f semantic/tests/compose.yml up -d --build --wait --wait-timeout 300
-      - name: query and dereference the published fixture
+          semantic/.venv/bin/python -m unittest discover -s opencanary/tests -p 'test_*.py' -v
+          semantic/.venv/bin/python fuseki/proof/prepare.py
+      - name: start isolated RDF publication fixture
         env:
-          HONEY_SEMANTIC_INTEGRATION: "1"
-        run: semantic/.venv/bin/python -m unittest discover -s semantic/tests -p test_endpoint.py -v
+          SNAPSHOT_TOKEN: ci-disposable-control-token
+        run: docker compose -f fuseki/publication/compose.yml -f fuseki/publication/compose.web.yml up -d --build
+      - name: query and dereference every local instance
+        env:
+          SNAPSHOT_TOKEN: ci-disposable-control-token
+          HONEY_PUBLICATION_WEB: "1"
+        run: semantic/.venv/bin/python -m unittest discover -s fuseki/publication/tests -p test_web.py -v
       - name: show fixture logs on failure
         if: failure()
-        run: docker compose -f semantic/tests/compose.yml logs --no-color
+        env:
+          SNAPSHOT_TOKEN: ci-disposable-control-token
+        run: docker compose -f fuseki/publication/compose.yml -f fuseki/publication/compose.web.yml logs --no-color
       - name: remove isolated fixture and volumes
         if: always()
-        run: docker compose -f semantic/tests/compose.yml down --volumes --remove-orphans
+        env:
+          SNAPSHOT_TOKEN: ci-disposable-control-token
+        run: docker compose -f fuseki/publication/compose.yml -f fuseki/publication/compose.web.yml down --volumes --remove-orphans
 
   shell:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: shellcheck scripts/*.sh nginx/*.sh postgres/*.sh
+      - run: shellcheck scripts/*.sh nginx/*.sh

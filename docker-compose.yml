@@ -1,150 +1,97 @@
 name: honey-open-canary
 
 services:
-  postgres:
-    image: postgres:17
+  opencanary:
     restart: unless-stopped
-    environment:
-      - POSTGRES_DB=${POSTGRES_DB}
-      - POSTGRES_USER=${POSTGRES_USER}
-      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
-      - PGDATA=/var/lib/postgresql/data
-    entrypoint: ["/bin/bash", "/docker-entrypoint-custom.sh"]
-    volumes:
-      - postgres-data:/var/lib/postgresql/data
-      - ./postgres/entrypoint.sh:/docker-entrypoint-custom.sh:ro
-    healthcheck:
-      test: ["CMD-SHELL", "PGPASSWORD=${POSTGRES_PASSWORD} psql -h 127.0.0.1 -U ${POSTGRES_USER} -d ${POSTGRES_DB} -c 'SELECT 1' -q -t"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
-
-  postgres-init:
-    image: postgres:17
-    depends_on:
-      postgres:
-        condition: service_healthy
-    environment:
-      - PGPASSWORD=${POSTGRES_PASSWORD}
-    entrypoint: ["psql"]
-    command: ["-h", "postgres", "-p", "5432", "-U", "${POSTGRES_USER}", "-d", "${POSTGRES_DB}", "-v", "ON_ERROR_STOP=1", "-f", "/schema.sql"]
-    volumes:
-      - ./postgres/schema.sql:/schema.sql:ro
-    restart: "no"
-
-  cowrie:
-    build: ./cowrie
-    restart: unless-stopped
-    environment:
-      POSTGRES_HOST: postgres
-      POSTGRES_PORT: "5432"
-      POSTGRES_DB: ${POSTGRES_DB}
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    platform: linux/amd64
+    build: ./opencanary
+    image: honey-open-canary-capture:0.9.10
+    init: true
+    user: "10001:10001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
     ports:
-      - "${COWRIE_BIND_ADDRESS:-127.0.0.1}:${COWRIE_SSH_PORT:-3222}:2222"
-      - "${COWRIE_BIND_ADDRESS:-127.0.0.1}:${COWRIE_TELNET_PORT:-3223}:2223"
-    depends_on:
-      postgres-init:
-        condition: service_completed_successfully
+      - "${OPENCANARY_BIND_ADDRESS:-127.0.0.1}:${OPENCANARY_SSH_PORT:-3222}:2222"
     volumes:
-      - ./config/cowrie.cfg:/tmp/cowrie.cfg.template:ro
-      - ./cowrie/var/log/cowrie:/cowrie/cowrie-git/var/log/cowrie
-      - ./cowrie/var/lib/cowrie:/cowrie/cowrie-git/var/lib/cowrie
-
-  # Explicit administrative provisioning; never part of endpoint startup.
-  semantic-db-init:
-    profiles: [semantic-admin]
-    image: postgres:17
-    environment:
-      PGPASSWORD: ${POSTGRES_PASSWORD}
-      SEMANTIC_DB_PASSWORD: ${SEMANTIC_DB_PASSWORD:-}
-    entrypoint: ["psql"]
-    command: ["-h", "postgres", "-p", "5432", "-U", "${POSTGRES_USER}", "-d", "${POSTGRES_DB}", "-v", "db=${POSTGRES_DB}", "-f", "/role.sql"]
-    volumes:
-      - ./semantic/database-role.sql:/role.sql:ro
-    depends_on:
-      postgres:
-        condition: service_healthy
-    restart: "no"
-
-  # Substitute identity markers only; templates and semantic rules remain versioned.
-  semantic-render:
-    build:
-      context: ./semantic
-      dockerfile: Dockerfile.config
-    environment:
-      TARGET_HOST: ${TARGET_HOST}
-      SEMANTIC_DEPLOYMENT_ID: ${SEMANTIC_DEPLOYMENT_ID:?Set the persistent deployment UUID}
-      SEMANTIC_SOURCE_NAMESPACE_UUID: ${SEMANTIC_SOURCE_NAMESPACE_UUID:?Set the persistent source UUID}
-    volumes:
-      - ./semantic/mapping.ttl:/templates/mapping.ttl:ro
-      - ./semantic/facts.ttl:/templates/facts.ttl:ro
-      - semantic-rendered:/generated
-    restart: "no"
-
-  ontop:
-    build:
-      context: ./semantic
-      dockerfile: Dockerfile
-    restart: unless-stopped
-    environment:
-      ONTOP_JAVA_ARGS: -Dserver.address=0.0.0.0 -Djava.net.preferIPv4Stack=true
-    command:
-      - --port=8380
-      - --mapping=/opt/ontop/input/mapping.ttl
-      - --ontology=/opt/ontop/ontology/honeypot.ttl
-      - --xml-catalog=/opt/ontop/cache/catalog.xml
-      - --facts=/opt/ontop/input/facts.ttl
-      - --properties=/opt/ontop/config/ontop.properties
-      - --disable-portal-page
-    volumes:
-      - semantic-rendered:/opt/ontop/input:ro
-      - type: bind
-        source: ./semantic/ontop.properties
-        target: /opt/ontop/config/ontop.properties
-        read_only: true
-        bind:
-          create_host_path: false
-      - ../honeypotOntology/ontology:/opt/ontop/ontology:ro
-      - type: bind
-        source: ./semantic/cache
-        target: /opt/ontop/cache
-        read_only: true
-        bind:
-          create_host_path: false
-    depends_on:
-      postgres:
-        condition: service_healthy
-      semantic-render:
-        condition: service_completed_successfully
+      - ssh-keys:/var/lib/opencanary/keys
+      - capture-logs:/var/log/opencanary
+    tmpfs:
+      - /run/opencanary:uid=10001,gid=10001,mode=0700
+      - /tmp:mode=1777
     healthcheck:
-      test: ["CMD", "wget", "-q", "-t1", "-O", "/dev/null", "--header=Accept: application/sparql-results+json", "http://127.0.0.1:8380/sparql?query=ASK%20%7B%7D"]
-      interval: 15s
+      # Inspect the listener without manufacturing SSH capture records.
+      test: ["CMD", "python", "-c", "from pathlib import Path; assert any(row.split()[1].endswith(':08AE') and row.split()[3] == '0A' for row in Path('/proc/net/tcp').read_text().splitlines()[1:])"]
+      interval: 30s
       timeout: 5s
-      start_period: 60s
-      retries: 4
+      start_period: 30s
+      retries: 3
 
-  # Rust server: SPARQL-backed RDF resource descriptions
+  fuseki:
+    restart: unless-stopped
+    build:
+      context: .
+      dockerfile: fuseki/publication/Dockerfile
+    image: honey-snapshot-publication:6.3.0
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      SNAPSHOT_TOKEN: ${SNAPSHOT_TOKEN:?Set a private snapshot control token}
+      ALLOW_TEST_FAULTS: "0"
+    command: ["/input/imports.json", "/data/db"]
+    volumes:
+      - publication-data:/data
+      - ./fuseki/proof/generated:/input:ro
+      - ../honeypotOntology/ontology:/ontology:ro
+      - ./semantic/cache:/cache:ro
+
   web:
     build: .
     image: honey-open-canary:local
     user: nobody
-    entrypoint: ["honey-web"]
+    entrypoint: [honey-web]
     restart: unless-stopped
     environment:
-      - TARGET_HOST=${TARGET_HOST}
-      - SEMANTIC_DEPLOYMENT_ID=${SEMANTIC_DEPLOYMENT_ID}
-      - SEMANTIC_SPARQL_URL=http://ontop:8380/sparql
-      - BIND=0.0.0.0:8373
+      TARGET_HOST: ${TARGET_HOST:?Set the publication authority}
+      SEMANTIC_DEPLOYMENT_ID: ${SEMANTIC_DEPLOYMENT_ID:?Set the persistent deployment UUID}
+      SEMANTIC_SPARQL_URL: http://fuseki:3030/ds/sparql
+      BIND: 0.0.0.0:8373
 
-  # Nginx: routes ports 80 and 443 by Host header
+  publisher:
+    profiles: [publication-admin]
+    build:
+      context: .
+      dockerfile: opencanary/Dockerfile.publisher
+    image: honey-open-canary-publisher:local
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      SNAPSHOT_TOKEN: ${SNAPSHOT_TOKEN:?Set a private snapshot control token}
+    volumes:
+      - capture-logs:/capture:ro
+      - candidates:/candidates
+      - type: bind
+        source: ./opencanary/generated/deployment/manifest.json
+        target: /config/manifest.json
+        read_only: true
+        bind:
+          create_host_path: false
+    depends_on:
+      fuseki:
+        condition: service_started
+
   nginx:
     build: ./nginx
     restart: unless-stopped
     environment:
       TARGET_HOST: ${TARGET_HOST}
-      SPARQL_UPSTREAM: http://ontop:8380/sparql
+      SPARQL_UPSTREAM: http://fuseki:3030/ds/sparql
       RUST_UPSTREAM: http://web:8373
     ports:
       - "${PROXY_BIND_ADDRESS:-127.0.0.1}:${PROXY_HTTP_PORT:-18080}:80"
@@ -153,8 +100,8 @@ services:
       - ./letsencrypt:/etc/letsencrypt:ro
       - ./certbot/www:/var/www/certbot:ro
     depends_on:
-      ontop:
-        condition: service_healthy
+      fuseki:
+        condition: service_started
       web:
         condition: service_started
 
@@ -171,10 +118,13 @@ services:
         sleep 12h & wait $${!};
       done"
 
+
 networks:
   default:
     driver: bridge
 
 volumes:
-  postgres-data:
-  semantic-rendered:
+  ssh-keys:
+  capture-logs:
+  publication-data:
+  candidates:

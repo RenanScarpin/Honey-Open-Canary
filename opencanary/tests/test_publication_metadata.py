@@ -46,10 +46,7 @@ class PublicationMetadata(unittest.TestCase):
         self.assertNotEqual(set(before.subjects(RDF.type, E.SourceDataset)), set(after.subjects(RDF.type, E.SourceDataset)))
         ids = infrastructure_uuids(self.config['deployment_uuid'], PROFILE)
         self.assertEqual(set(ids), {'OPENCANARY_SOFTWARE_UUID', 'FUSEKI_SOFTWARE_UUID', 'PRESENTED_ENVIRONMENT_UUID'})
-        legacy = infrastructure_uuids(self.config['deployment_uuid'])
-        self.assertEqual(ids['PRESENTED_ENVIRONMENT_UUID'], legacy['PRESENTED_ENVIRONMENT_UUID'])
-        self.assertNotIn(ids['OPENCANARY_SOFTWARE_UUID'], legacy.values())
-        self.assertNotIn(ids['FUSEKI_SOFTWARE_UUID'], legacy.values())
+        self.assertEqual(ids, infrastructure_uuids(self.config['deployment_uuid']))
 
     def test_opt_in_candidate_contains_dereferenceable_metadata_and_validates(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -102,9 +99,9 @@ class PublicationMetadata(unittest.TestCase):
                 graph.add((URIRef('urn:other-dataset'), RDF.type, E.SourceDataset))
             with self.subTest(mutation=mutation), self.assertRaises(ValueError):validate_facts(graph,self.config,self.publication)
 
-    def test_legacy_configuration_and_identity_seeds_still_describe_baseline(self):
-        graph = Graph().parse(ROOT / 'semantic/facts.ttl')
-        self.assertEqual({str(value) for value in graph.objects(None, C.name) if str(value) != 'db-prod-02'}, {'Cowrie', 'PostgreSQL', 'Ontop'})
+    def test_default_profile_and_unknown_profile(self):
+        self.assertEqual(set(infrastructure_uuids(self.config['deployment_uuid'])),
+                         {'OPENCANARY_SOFTWARE_UUID', 'FUSEKI_SOFTWARE_UUID', 'PRESENTED_ENVIRONMENT_UUID'})
         with self.assertRaises(ValueError):infrastructure_uuids(self.config['deployment_uuid'], 'unknown')
 
 

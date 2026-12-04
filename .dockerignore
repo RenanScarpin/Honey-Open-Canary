@@ -3,3 +3,9 @@ target
 cowrie/var
 letsencrypt
 certbot
+
+.env
+**/.venv
+**/__pycache__
+opencanary/generated
+semantic/cache

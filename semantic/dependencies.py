@@ -42,7 +42,7 @@ def cache_import(iri, cache, offline):
         print(f"Fetching {iri}", flush=True)
         request = Request(url, headers={
             "Accept": "text/turtle, application/rdf+xml;q=0.9",
-            "User-Agent": "Honey-Ontop/1.0",
+            "User-Agent": "Honey-Open-Canary/1.0",
         })
         with urlopen(request, timeout=45) as response:
             data = response.read()

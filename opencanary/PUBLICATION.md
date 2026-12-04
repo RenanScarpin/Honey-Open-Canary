@@ -1,6 +1,6 @@
 # OpenCanary/Fuseki publication profile
 
-Step 7 adapts the retained Rust resource-description service and Nginx to the direct-RDF backend. The opt-in profile combines the transactional Fuseki service with these web services and supplies explicit installation metadata. Root Compose still runs the temporary Cowrie/PostgreSQL/Ontop baseline; its renderer, checker and facts continue to describe those components until the cutover step.
+Step 7 adapts the retained Rust resource-description service and Nginx to the direct-RDF backend. The opt-in profile combines the transactional Fuseki service with these web services and supplies explicit installation metadata. Step 8 has made this the root stack. The former Cowrie/PostgreSQL/Ontop implementation is retired; see the root setup guide.
 
 ## Publication settings and routes
 
@@ -12,7 +12,7 @@ Step 7 adapts the retained Rust resource-description service and Nginx to the di
 | SPARQL_UPSTREAM | Nginx's full SPARQL query URL, without a query or fragment. | http://fuseki:3030/ds/sparql |
 | RUST_UPSTREAM | Nginx's resource-description service origin. | http://web:8373 |
 
-The standalone Rust default is http://127.0.0.1:3030/ds/sparql; its bind default remains 127.0.0.1:8373. Compose binds Rust inside its network. Both old backend setting names, SEMANTIC_ONTOP_URL and ONTOP_UPSTREAM, cause an explicit rename error. Existing root/legacy fixture Compose files already supply the new names with the Ontop query URL.
+The standalone Rust default is http://127.0.0.1:3030/ds/sparql; its bind default remains 127.0.0.1:8373. Compose binds Rust inside its network. Both old backend setting names, SEMANTIC_ONTOP_URL and ONTOP_UPSTREAM, cause an explicit rename error. Root Compose supplies the new names with the Fuseki query URL.
 
 Nginx forwards public `/sparql` to `/ds/sparql`, preserving GET query parameters and both SPARQL-query and form POST bodies. `/data/` goes to Rust, ACME challenges use the existing certificate challenge directory, and other paths return 404. Control `/state`, `/publish` and backend update paths have no public route. HTTPS, canonical 303 redirects and certificate handling retain their existing behavior.
 
@@ -87,4 +87,4 @@ unset SNAPSHOT_TOKEN
 
 This starts only Fuseki, Rust and Nginx. It publishes the profile fixture, exercises GET and both POST query forms, enumerates every local instance IRI appearing as a subject or object, and checks all 18 for canonical 303 redirects and equivalent Turtle/JSON-LD descriptions with their facets. It also checks software versions, missing resources, removed routes and the HTTPS redirect. The test supplies the synthetic Host header and accepts the disposable bootstrap certificate; it does not change canonical IRIs to loopback addresses.
 
-Run this focused test after changes to backend URL wiring, response formats or description behavior. It does not require repeating the old PostgreSQL/Ontop integration, live OpenCanary capture test or transaction crash tests. The root stack switch, capture-log wiring and removal of the legacy backend belong to the next step.
+Run this focused test after changes to backend URL wiring, response formats or description behavior. It does not require repeating the old PostgreSQL/Ontop integration, live OpenCanary capture test or transaction crash tests. Root Compose now wires capture logs and an administrative publisher service; complete live capture acceptance is the next step.
