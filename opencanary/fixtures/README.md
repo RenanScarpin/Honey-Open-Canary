@@ -29,4 +29,4 @@ semantic/.venv/bin/python -m unittest discover \
   -s opencanary/tests -p test_acceptance_fixture.py -v
 ```
 
-Actual `SERVICE` queries against two independently running deployments are the next stage; inventory overlap alone is not federation evidence.
+Actual `SERVICE` queries against two independently running source endpoints are now demonstrated in the [federation report](../../federation/REPORT.md); inventory overlap alone is not federation evidence.

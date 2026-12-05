@@ -6,3 +6,5 @@ __pycache__/
 /opencanary/.venv/
 /fuseki/proof/generated/
 /opencanary/generated/
+
+/federation/generated/

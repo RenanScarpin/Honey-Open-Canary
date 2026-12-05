@@ -9,3 +9,5 @@ certbot
 **/__pycache__
 opencanary/generated
 semantic/cache
+
+federation/generated

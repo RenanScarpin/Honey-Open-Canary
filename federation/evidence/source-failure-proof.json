@@ -1,0 +1,7 @@
+{
+  "status": "passed",
+  "unavailable_source": "opencanary-fuseki",
+  "query_failed": true,
+  "error": "HTTP 502 from http://127.0.0.1:46965/federation/sparql: GET http://opencanary-fuseki:3030/ds/sparql?query=SELECT++%2A%0AWHERE%0A++%7B+?canaryObservation%0A++++++++++++++a+++++++++++++++++++++%3Chttps://example.org/honeypot/evidence/AuthenticationObservation%3E+%3B%0A++++++++++++++%3Chttps://example.org/honeypot/evidence/observedAtDeployment%3E++?canaryDeployment+%3B%0A++++++++++++++%3Chttps://example.org/honeypot/evidence/presentedUsername%3E++%22root%22+%3B%0A++++++++++++++%3Chttps://example.org/honeypot/evidence/presentedPassword%3E++%22wrong%22%0A++%7D%0A\n",
+  "rows_after_restart": 1
+}

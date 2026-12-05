@@ -74,6 +74,7 @@ jobs:
       - name: check mapping, identities and publication offline
         run: |
           semantic/.venv/bin/python -m unittest discover -s opencanary/tests -p 'test_*.py' -v
+          semantic/.venv/bin/python -m unittest discover -s federation/tests -v
           semantic/.venv/bin/python fuseki/proof/prepare.py
       - name: accept controlled SSH capture through the root publication stack
         env:
