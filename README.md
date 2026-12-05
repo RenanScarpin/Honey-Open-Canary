@@ -85,7 +85,7 @@ semantic/.venv/bin/python -m unittest discover -s opencanary/tests -p 'test_*.py
 python3 -m unittest discover -s semantic/tests -p test_deployment.py -v
 ```
 
-The [full acceptance test](opencanary/acceptance/README.md) now covers controlled SSH capture, the [broader artificial fixture](opencanary/fixtures/README.md), publication/replacement, inference and every local instance IRI through 303 and both RDF formats. It owns one fresh root Compose project and cleans it up. CI runs it with the offline mapper/publisher tests and retained Rust tests. Narrower capture, web and transaction crash tests remain opt-in diagnostics. Run costly integrations only when affected inputs change. The [two-endpoint federation demonstration](federation/REPORT.md) is complete; follow its [tutorial](federation/TUTORIAL.md) to run the SERVICE queries yourself and inspect the results.
+The [full acceptance test](opencanary/acceptance/README.md) now covers controlled SSH capture, the [broader artificial fixture](opencanary/fixtures/README.md), publication/replacement, inference and every local instance IRI through 303 and both RDF formats. It owns one fresh root Compose project and cleans it up. CI runs it with the offline mapper/publisher tests and retained Rust tests. Narrower capture, web and transaction crash tests remain opt-in diagnostics. Run costly integrations only when affected inputs change. A [web query interface](federation/INTERFACE.md) now provides an editor, tables and charts over the same coordinator. The [two-endpoint federation demonstration](federation/REPORT.md) is complete; follow its [tutorial](federation/TUTORIAL.md) to run the SERVICE queries yourself and inspect the results.
 
 ## Existing deployments
 

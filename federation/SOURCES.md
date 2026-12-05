@@ -1,6 +1,6 @@
 # Persistent federation runtime: fixture and database snapshot modes
 
-The launcher now prepares reusable data sources for the future web interface. It currently exposes the three SPARQL URLs; the browser interface is the next implementation step.
+The launcher prepares reusable data sources and starts the [web query interface](INTERFACE.md). It prints the interface URL alongside the three diagnostic SPARQL URLs.
 
 ## Fixture mode
 
@@ -65,7 +65,7 @@ The database records a fingerprint and initialization status in a private `_hone
 
 ## Metadata, persistence and cleanup
 
-- `sources.json`: source kinds/origins, snapshot timestamp/version/identity metadata and endpoint URLs, without credentials or input paths. This is the basis for the future interface's source panel.
+- `sources.json`: source kinds/origins, snapshot timestamp/version/identity metadata and endpoint URLs, without credentials or input paths. The interface receives a sanitized subset in web-public/sources.json.
 - `source-checks.json`: current source authentication counts from startup validation.
 - `state.json` and `compose.json`: private configuration including newly generated local credentials.
 - `source-inputs/`: private staged archive or SQL inputs. Keep adequate disk space for both the archive and restored database.

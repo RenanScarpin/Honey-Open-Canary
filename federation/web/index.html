@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Honeypot federation · Query workspace</title><link rel="stylesheet" href="/style.css"><script type="module" src="/app.js"></script></head>
+<body>
+<header class="top"><div class="brand"><span class="brand-mark" aria-hidden="true">◈</span><span>Honeypot federation</span></div><span class="local-tag">LOCAL DEMONSTRATION</span></header>
+<main>
+  <div class="heading"><div><p class="eyebrow">ONE ONTOLOGY · TWO SOURCES</p><h1>Query across honeypots.</h1><p class="intro">Explore Cowrie and OpenCanary through a shared semantic vocabulary.</p></div><button id="refresh" class="secondary">Check connections</button></div>
+  <section class="sources" aria-label="Federated sources">
+    <article class="source-card"><div class="card-top"><h2>Cowrie</h2><span id="cowrie-health" class="badge">Not checked</span></div><p class="architecture">PostgreSQL → Ontop</p><p id="cowrie-origin" class="source-origin">Loading source details…</p><dl id="cowrie-details"></dl></article>
+    <article class="source-card"><div class="card-top"><h2>OpenCanary</h2><span id="opencanary-health" class="badge">Not checked</span></div><p class="architecture">Native JSONL → RDF → Fuseki</p><p id="opencanary-origin" class="source-origin">Loading source details…</p><dl id="opencanary-details"></dl></article>
+  </section>
+  <section class="workspace" aria-labelledby="query-title">
+    <div class="section-top"><div><p class="eyebrow">QUERY WORKSPACE</p><h2 id="query-title">Ask a question</h2></div><span class="badge subtle">SPARQL 1.1 · read-only</span></div>
+    <div class="example-row"><label for="examples">Start with an example</label><select id="examples"><option value="">Loading examples…</option></select><button id="load-example" class="secondary">Load query</button></div>
+    <p id="example-description" class="muted">Edit a query or choose an example. Queries run when you press Run.</p>
+    <label class="sr-only" for="query">SPARQL query</label><textarea id="query" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="query-help"></textarea>
+    <div class="run-row"><div><button id="run" class="primary">Run query</button><button id="cancel" class="secondary" disabled>Cancel request</button></div><span id="query-help" class="muted">Ctrl / ⌘ + Enter · SELECT, ASK, CONSTRUCT, DESCRIBE</span></div>
+    <p id="notice" class="notice" role="status" aria-live="polite">Preparing the workspace…</p>
+  </section>
+  <section class="results" aria-labelledby="results-title">
+    <div class="section-top"><div><p class="eyebrow">RESULTS</p><h2 id="results-title">Ready when you are</h2></div><span id="result-meta" class="muted"></span></div>
+    <div class="result-tools"><div class="tabs" role="tablist" aria-label="Result view"><button id="table-tab" role="tab" aria-selected="true" aria-controls="table-view">Table</button><button id="chart-tab" title="Requires a SELECT result with finite numeric columns" role="tab" aria-selected="false" aria-controls="chart-view" disabled>Chart</button><button id="raw-tab" role="tab" aria-selected="false" aria-controls="raw-view" disabled>Raw result</button></div><div class="downloads"><button id="download" class="secondary" disabled>Download JSON</button><button id="csv" class="secondary" disabled title="Values only; JSON preserves RDF types and unbound fields">Download CSV</button></div></div>
+    <div id="table-view" class="view" role="tabpanel" aria-labelledby="table-tab"><div class="empty-state">Run a query to explore the results.<br><span class="muted">The counts example is a good place to start.</span></div></div>
+    <div id="chart-view" class="view" role="tabpanel" aria-labelledby="chart-tab" hidden><div class="chart-controls"><label>Category <select id="category"></select></label><label>Numeric value <select id="metric"></select></label></div><p id="chart-caption" class="muted"></p><div id="chart" class="chart"></div></div>
+    <div id="raw-view" class="view" role="tabpanel" aria-labelledby="raw-tab" hidden><pre id="raw"></pre></div>
+    <div id="pagination" class="pagination" hidden><span id="page-status"></span><div><button id="previous" class="secondary">Previous</button><button id="next" class="secondary">Next</button></div></div>
+  </section>
+  <footer>Matching values describe observations; they do not establish a shared actor or session. Source origins are shown above.</footer>
+</main></body></html>

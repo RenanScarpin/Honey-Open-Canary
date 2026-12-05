@@ -82,7 +82,7 @@ class Demo:
             raise DemoError(f'Compose {args[0]} failed ({result.returncode}); see {self.directory/"compose.log"}')
         return result
 
-    def start(self,honey,ports,mode="fixture",snapshot=None):
+    def start(self,honey,ports,mode="fixture",snapshot=None,interface_port=0):
         honey=Path(honey).resolve()
         required=['semantic/identity.py','semantic/mapping.ttl','semantic/facts.ttl','semantic/database-role.sql',
                   'semantic/tests/fixture.sql','semantic/Dockerfile','postgres/schema.sql']
@@ -102,7 +102,8 @@ class Demo:
         subprocess.run([sys.executable,str(ROOT/'fuseki/proof/prepare.py')],cwd=ROOT,check=True)
         reservations=[]
         try:
-            for port in ports:
+            for port in [*ports,interface_port]:
+                if not 0<=port<=65535:raise DemoError('Ports must be between 0 and 65535')
                 sock=socket.socket();sock.bind(('127.0.0.1',port));reservations.append(sock)
             selected=[sock.getsockname()[1] for sock in reservations]
             self.directory.mkdir(mode=0o700,parents=True)
@@ -117,8 +118,9 @@ class Demo:
                    'honey_source_sha256':provenance,'cowrie_deployment':COWRIE_DEPLOYMENT,'canary_deployment':CANARY_DEPLOYMENT}
             state['source_metadata']={'kind':'synthetic-fixture','data_origin':'synthetic','label':'Controlled Cowrie SQL fixture'} if mode=='fixture' else {'kind':'database-snapshot','label':'Cowrie database snapshot',**{key:value for key,value in metadata.items() if key not in {'archive','mapping','facts'}}}
             state['created_at']=datetime.now(timezone.utc).isoformat()
+            state['interface_url']=f'http://127.0.0.1:{selected[3]}/'
             write_json(self.directory/'state.json',state)
-            (self.directory/'endpoints.env').write_text(''.join(f'{key.upper()}_URL={value}\n' for key,value in endpoints.items()))
+            (self.directory/'endpoints.env').write_text(''.join(f'{key.upper()}_URL={value}\n' for key,value in endpoints.items())+'INTERFACE_URL='+state['interface_url']+'\n')
             # Preparation reads the shared local ontology/cache, never changes its vocabulary IRIs.
             rendered=self.directory/'cowrie-rendered'
             if mode=='fixture':
@@ -179,10 +181,12 @@ ontop.allowRetrievingBlackBoxViewMetadataFromDB=true
                 raise DemoError('Original honey source changed; use a new demonstration directory')
         for name,expected in state['runtime_input_sha256'].items():
             if digest(self.directory/name)!=expected:raise DemoError('Staged input changed; create a new runtime directory')
+        added_interface=self.ensure_interface()
         print('Starting persistent federation runtime; build='+str(build),flush=True)
         try:
-            if build:self.compose('build','cowrie-ontop','opencanary-fuseki','publisher','coordinator')
-            self.compose('up','-d','cowrie-ontop','opencanary-fuseki','coordinator')
+            if build:self.compose('build','cowrie-ontop','opencanary-fuseki','publisher','coordinator','interface')
+            elif added_interface:self.compose('build','interface')
+            self.compose('up','-d','cowrie-ontop','opencanary-fuseki','coordinator','interface')
             self.wait_ready()
             control=self.compose('run','--rm','--no-deps','--entrypoint','python','publisher','-c',
                 "import sys,os,json;sys.path.insert(0,'/app/opencanary');from publish_snapshot import Control;print(json.dumps(Control('http://opencanary-fuseki:3031',os.environ['SNAPSHOT_TOKEN']).state()))")
@@ -190,16 +194,20 @@ ontop.allowRetrievingBlackBoxViewMetadataFromDB=true
             if accepted['revision']==0:
                 published=self.compose('run','--rm','publisher','--manifest','/config/manifest.json',
                     '--output','/candidates/federation-'+uuid.uuid4().hex[:8],'--control-url','http://opencanary-fuseki:3031')
-                write_json(self.directory/'publication.json',json.loads(published.stdout))
+                accepted=json.loads(published.stdout)
+                write_json(self.directory/'publication.json',accepted)
             else:
                 manifest=json.loads((self.directory/'canary-manifest.json').read_text())
                 expected={key:manifest[key] for key in ['contract_version','publication_authority','deployment_uuid','source_namespace_uuid']}
                 if accepted['integrity']['binding']!=expected:raise DemoError('Accepted RDF publication belongs to different source identities')
                 print('OpenCanary snapshot already published; preserving accepted revision '+str(accepted['revision']))
             self.check_sources()
-            state=self.state();state['status']='running';write_json(self.directory/'state.json',state,private=True)
+            state=self.state()
             public={'cowrie':state['source_metadata'],'opencanary':{'kind':'synthetic-jsonl','label':'Artificial OpenCanary SSH events'},'endpoints':state['endpoints']}
             write_json(self.directory/'sources.json',public)
+            self.publish_interface_metadata(accepted.get('revision',1))
+            self.wait_interface()
+            state['status']='running';write_json(self.directory/'state.json',state,private=True)
             print('Both source endpoints and the empty federation coordinator are ready.',flush=True)
             self.status()
         except Exception:
@@ -241,8 +249,69 @@ ontop.allowRetrievingBlackBoxViewMetadataFromDB=true
                 'ARCHIVE_SHA256':state['source_metadata'].get('archive_sha256','')},
             'volumes':[bind(d/'source-inputs','/source'),bind(d/'init-source.sh','/init-source.sh')],
             'depends_on':{'cowrie-db':{'condition':'service_healthy'}}}
+        services['interface']=self.interface_service(state['interface_url'])
         write_json(d/'compose.json',{'services':services,'networks':{'default':{'driver':'bridge'}},
                     'volumes':{'cowrie-db':{},'canary-rdf':{},'canary-candidates':{}}},private=True)
+
+    def interface_service(self,url):
+        port=url.rsplit(':',1)[1].rstrip('/')
+        return {'build':{'context':str(ROOT),'dockerfile':'federation/web/Dockerfile'},
+            'image':'honey-federation-interface:local','user':'101:101','read_only':True,
+            'tmpfs':['/tmp:uid=101,gid=101,mode=0700'],'cap_drop':['ALL'],
+            'security_opt':['no-new-privileges:true'],'ports':[f'127.0.0.1:{port}:8080'],
+            'volumes':[{'type':'bind','source':str(self.directory/'web-public'),'target':'/public','read_only':True,'bind':{'create_host_path':False}}],
+            'depends_on':{'coordinator':{'condition':'service_started'}}}
+
+    def ensure_interface(self):
+        state=self.state();compose=json.loads((self.directory/'compose.json').read_text())
+        added='interface' not in compose['services']
+        if not state.get('interface_url'):
+            with socket.socket() as sock:
+                sock.bind(('127.0.0.1',0));state['interface_url']=f'http://127.0.0.1:{sock.getsockname()[1]}/'
+            write_json(self.directory/'state.json',state,private=True)
+            with (self.directory/'endpoints.env').open('a') as stream:stream.write('INTERFACE_URL='+state['interface_url']+'\n')
+        compose['services']['interface']=self.interface_service(state['interface_url'])
+        write_json(self.directory/'compose.json',compose,private=True)
+        public=self.directory/'web-public';public.mkdir(mode=0o755,exist_ok=True)
+        queries=public/'examples';queries.mkdir(mode=0o755,exist_ok=True)
+        titles=[('Shared credentials','Find equal presented values across two deployments; preserve separate occurrences.'),
+            ('Authentication counts','Compare attempts and the availability of outcome and session information.'),
+            ('Source address context','Keep optional values and follow complete network facets inside each source.'),
+            ('Credential inventory','List shared and source-only complete credential pairs.'),
+            ('Mandatory-field counterexample','See how requiring unsupported fields excludes OpenCanary attempts.')]
+        catalog=[]
+        for path,(title,description) in zip(sorted(QUERIES.glob('*.rq')),titles,strict=True):
+            shutil.copyfile(path,queries/path.name);(queries/path.name).chmod(0o644)
+            catalog.append({'id':path.name[:2],'file':path.name,'title':title,'description':description})
+        write_json(public/'examples.json',catalog)
+        self.publish_interface_metadata()
+        return added
+
+    def publish_interface_metadata(self,revision=None):
+        state=self.state()
+        metadata=state['source_metadata'];counts={}
+        if (self.directory/'source-checks.json').exists():counts=json.loads((self.directory/'source-checks.json').read_text())
+        cowrie={key:metadata[key] for key in ['kind','label','data_origin','captured_at','postgres_major','ontop_version'] if key in metadata}
+        cowrie['deployment_iri']=state['cowrie_deployment']
+        canary={'kind':'synthetic-jsonl','label':'Artificial OpenCanary SSH events','data_origin':'synthetic',
+                'deployment_iri':state['canary_deployment']}
+        for name,item in [('cowrie',cowrie),('opencanary',canary)]:
+            if name in counts:item['authentication_count']=counts[name]
+        if revision is not None:canary['publication_revision']=revision
+        public=self.directory/'web-public'
+        temporary=public/'sources.json.tmp'
+        write_json(temporary,{'cowrie':cowrie,'opencanary':canary})
+        temporary.chmod(0o644);temporary.replace(public/'sources.json')
+
+    def wait_interface(self):
+        url=self.state()['interface_url']+'api/sparql';deadline=time.monotonic()+60
+        query='ASK { SERVICE <http://cowrie-ontop:8380/sparql> { } SERVICE <http://opencanary-fuseki:3030/ds/sparql> { } }'
+        while True:
+            try:
+                if http_query(url,query)['boolean']:return
+            except DemoError:pass
+            if time.monotonic()>deadline:raise DemoError('Interface query proxy did not become ready')
+            time.sleep(.5)
 
     def wait_ready(self, names=None):
         endpoints=self.state()['endpoints'];pending=set(names or endpoints)
@@ -260,6 +329,7 @@ ontop.allowRetrievingBlackBoxViewMetadataFromDB=true
 
     def status(self):
         state=self.state()
+        if state.get('interface_url'):print('Web interface: '+state['interface_url'])
         print('Project: '+state['project'])
         for name,url in state['endpoints'].items():print(name+': '+url)
         print('State: '+state['status'])
@@ -391,6 +461,7 @@ def main():
     start=sub.add_parser('start');start.add_argument('--honey',type=Path,default=ROOT.parent/'honey')
     start.add_argument('--mode',choices=['fixture','snapshot'],default='fixture')
     start.add_argument('--snapshot',type=Path,help='Snapshot metadata JSON; requires --mode snapshot')
+    start.add_argument('--interface-port',type=int,default=0,help='Interface loopback port; 0 selects a free port')
     for name in ['cowrie','opencanary','coordinator']:start.add_argument('--'+name+'-port',type=int,default=0,help='0 selects a free loopback port')
     up=sub.add_parser('up');up.add_argument('--build',action='store_true')
     reset=sub.add_parser('reset');reset.add_argument('--yes',action='store_true')
@@ -398,7 +469,7 @@ def main():
     query=sub.add_parser('query');query.add_argument('name',help='Query number, filename or stem, e.g. 01')
     args=parser.parse_args();demo=Demo(args.directory)
     try:
-        if args.action=='start':demo.start(args.honey,[args.cowrie_port,args.opencanary_port,args.coordinator_port],args.mode,args.snapshot)
+        if args.action=='start':demo.start(args.honey,[args.cowrie_port,args.opencanary_port,args.coordinator_port],args.mode,args.snapshot,args.interface_port)
         elif args.action=='up':demo.up(args.build)
         elif args.action=='reset':demo.reset(args.yes)
         elif args.action=='prove-failure':demo.prove_failure()

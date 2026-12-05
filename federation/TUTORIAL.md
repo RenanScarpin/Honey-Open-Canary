@@ -1,8 +1,10 @@
 # Run and inspect the federation demonstration
 
+The launcher now also opens a browser-ready query workspace: follow [INTERFACE.md](INTERFACE.md) to inspect results as tables/charts. The curl and CLI steps below remain available.
+
 For persistent fixture/snapshot modes and real-data input requirements, see [SOURCES.md](SOURCES.md). This tutorial runs two independent local SPARQL sources and an empty federation coordinator. You can inspect the query files, submit them yourself with curl, see the returned bindings, and deliberately interrupt one source. The source data stays in PostgreSQL/Ontop and OpenCanary's materialized RDF/Fuseki; the coordinator does not import either dataset.
 
-The demonstration uses the original honey repository's controlled SQL fixture and the derivative's synthetic native JSONL fixture. It does not replay production logs, change deployment credentials, or repeat live SSH capture. Step 9 separately verified actual OpenCanary capture through publication. This harness focuses on query federation, so it starts only source backends, the one-shot publisher and the coordinator. Public HTTPS and `/data/` description services are covered by the preceding acceptance test, rather than started again here.
+The demonstration uses the original honey repository's controlled SQL fixture and the derivative's synthetic native JSONL fixture. It does not replay production logs, change deployment credentials, or repeat live SSH capture. Step 9 separately verified actual OpenCanary capture through publication. This harness focuses on query federation, so it starts source backends, the one-shot publisher, the coordinator and the federation interface. Public HTTPS and `/data/` description services are covered by the preceding acceptance test, rather than started again here.
 
 ## 1. Prepare the local repositories and Python environment
 

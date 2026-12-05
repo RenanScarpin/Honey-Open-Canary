@@ -35,6 +35,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: validate private Compose wiring and certificate commands
         run: python3 -m unittest discover -s semantic/tests -p test_deployment.py -v
+      - name: check browser result utilities
+        run: node --test federation/web/tests/*.test.js
       - run: docker build --tag honey-open-canary:ci .
       - name: runtime image contains only the description server
         run: |
