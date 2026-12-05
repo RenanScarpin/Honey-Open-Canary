@@ -15,6 +15,10 @@ import time
 from urllib.error import HTTPError
 from urllib.request import ProxyHandler, Request, build_opener
 import uuid
+from datetime import datetime, timezone
+import shutil
+
+from source import digest, snapshot_config, stage_snapshot
 
 ROOT = Path(__file__).resolve().parents[1]
 QUERIES = Path(__file__).with_name('queries')
@@ -78,17 +82,24 @@ class Demo:
             raise DemoError(f'Compose {args[0]} failed ({result.returncode}); see {self.directory/"compose.log"}')
         return result
 
-    def start(self,honey,ports):
+    def start(self,honey,ports,mode="fixture",snapshot=None):
         honey=Path(honey).resolve()
         required=['semantic/identity.py','semantic/mapping.ttl','semantic/facts.ttl','semantic/database-role.sql',
                   'semantic/tests/fixture.sql','semantic/Dockerfile','postgres/schema.sql']
         for name in required:
             if not (honey/name).is_file():raise DemoError(f'Missing original honey source: {honey/name}')
+        metadata=files=None
+        if mode=='snapshot':
+            if snapshot is None:raise DemoError('Snapshot mode requires --snapshot metadata.json')
+            try:metadata,files=snapshot_config(snapshot)
+            except (ValueError,TypeError,KeyError) as error:raise DemoError(str(error)) from error
+        elif snapshot is not None:raise DemoError('--snapshot requires --mode snapshot')
         source=(honey/'semantic/tests/fixture.sql').read_bytes()
         reference=json.loads((ROOT/'opencanary/fixtures/cowrie-reference.json').read_text())
-        if hashlib.sha256(source).hexdigest()!=reference['source_sha256']:
+        if mode=='fixture' and hashlib.sha256(source).hexdigest()!=reference['source_sha256']:
             raise DemoError('Cowrie fixture differs from the reviewed reference; review expected results before running')
         if self.directory.exists():raise DemoError('Demo directory already exists; use status/run/stop or choose a NEW directory')
+        subprocess.run([sys.executable,str(ROOT/'fuseki/proof/prepare.py')],cwd=ROOT,check=True)
         reservations=[]
         try:
             for port in ports:
@@ -101,48 +112,94 @@ class Demo:
                 f'http://127.0.0.1:{selected[0]}/sparql',f'http://127.0.0.1:{selected[1]}/ds/sparql',
                 f'http://127.0.0.1:{selected[2]}/federation/sparql']))
             provenance={name:hashlib.sha256((honey/name).read_bytes()).hexdigest() for name in required}
-            state={'project':project,'status':'starting','endpoints':endpoints,'honey_repository':str(honey),
+            state={'runtime_version':2,'mode':mode,'project':project,'status':'starting','endpoints':endpoints,'honey_repository':str(honey),
                    'honey_revision':subprocess.check_output(['git','-C',str(honey),'rev-parse','HEAD'],text=True).strip(),
                    'honey_source_sha256':provenance,'cowrie_deployment':COWRIE_DEPLOYMENT,'canary_deployment':CANARY_DEPLOYMENT}
+            state['source_metadata']={'kind':'synthetic-fixture','data_origin':'synthetic','label':'Controlled Cowrie SQL fixture'} if mode=='fixture' else {'kind':'database-snapshot','label':'Cowrie database snapshot',**{key:value for key,value in metadata.items() if key not in {'archive','mapping','facts'}}}
+            state['created_at']=datetime.now(timezone.utc).isoformat()
             write_json(self.directory/'state.json',state)
             (self.directory/'endpoints.env').write_text(''.join(f'{key.upper()}_URL={value}\n' for key,value in endpoints.items()))
             # Preparation reads the shared local ontology/cache, never changes its vocabulary IRIs.
-            subprocess.run([sys.executable,str(ROOT/'fuseki/proof/prepare.py')],cwd=ROOT,check=True)
             rendered=self.directory/'cowrie-rendered'
-            subprocess.run([sys.executable,str(honey/'semantic/identity.py'),'--render','--host','cowrie-federation.test',
-                '--deployment','5dc6ee46-12a8-421c-b901-1ae2d69aca1f','--namespace','80cead13-5025-4ead-a92c-9665ff343342',
-                '--output',str(rendered)],cwd=ROOT,check=True)
-            (rendered/'ontop.properties').write_text('''# Disposable fixture credentials only.
+            if mode=='fixture':
+                subprocess.run([sys.executable,str(honey/'semantic/identity.py'),'--render','--host','cowrie-federation.test',
+                    '--deployment','5dc6ee46-12a8-421c-b901-1ae2d69aca1f','--namespace','80cead13-5025-4ead-a92c-9665ff343342',
+                    '--output',str(rendered)],cwd=ROOT,check=True)
+                inputs=self.directory/'source-inputs';inputs.mkdir(mode=0o700)
+                for name,file in [('schema.sql',honey/'postgres/schema.sql'),('fixture.sql',honey/'semantic/tests/fixture.sql')]:
+                    shutil.copyfile(file,inputs/name);(inputs/name).chmod(0o600)
+                state['source_fingerprint']=hashlib.sha256((digest(inputs/'schema.sql')+digest(inputs/'fixture.sql')).encode()).hexdigest()
+            else:
+                hashes=stage_snapshot(metadata,files,self.directory/'source-inputs')
+                rendered.mkdir(mode=0o755)
+                for name in ['mapping.ttl','facts.ttl']:shutil.copyfile(self.directory/'source-inputs'/name,rendered/name)
+                state['cowrie_deployment']='https://'+metadata['publication_authority']+'/data/deployments/'+metadata['deployment_uuid']
+                state['source_fingerprint']=hashlib.sha256(json.dumps({'metadata':metadata,'files':hashes},sort_keys=True).encode()).hexdigest()
+            for file in rendered.glob('*.ttl'):file.chmod(0o644)
+            state['runtime_input_sha256']={str(file.relative_to(self.directory)):digest(file)
+                for file in [*rendered.glob('*.ttl'),*(self.directory/'source-inputs').glob('*.sql')]}
+            state['runtime_input_sha256']['init-source.sh']=digest(ROOT/'federation/init-source.sh')
+            shutil.copyfile(ROOT/'federation/init-source.sh',self.directory/'init-source.sh')
+            (self.directory/'init-source.sh').chmod(0o644)
+            state['database_password']=secrets.token_hex(24)
+            state['reader_password']=secrets.token_hex(24)
+            write_json(self.directory/'state.json',state,private=True)
+            (rendered/'ontop.properties').write_text(f'''# Project-local credentials only.
 jdbc.url=jdbc:postgresql://cowrie-db:5432/semantic_test?ApplicationName=honey-federation-demo&readOnly=true&readOnlyMode=always
 jdbc.driver=org.postgresql.Driver
 jdbc.user=honey_semantic
-jdbc.password=fixture-reader-only
+jdbc.password={state["reader_password"]}
 ontop.allowRetrievingBlackBoxViewMetadataFromDB=true
 ''')
+            (self.directory/'artificial-inputs').mkdir(mode=0o755)
+            shutil.copyfile(ROOT/'opencanary/fixtures/events.jsonl',self.directory/'artificial-inputs/events.jsonl')
+            (self.directory/'artificial-inputs/events.jsonl').chmod(0o644)
             manifest=json.loads((ROOT/'opencanary/fixtures/manifest.json').read_text())
             manifest['publication_authority']='opencanary-federation.test'
             manifest['streams'][0]['path']='/fixtures/events.jsonl'
             write_json(self.directory/'canary-manifest.json',manifest)
             (self.directory/'canary-manifest.json').chmod(0o644)
+            for name in ['canary-manifest.json','artificial-inputs/events.jsonl']:
+                state['runtime_input_sha256'][name]=digest(self.directory/name)
+            state['runtime_input_sha256']['cowrie-rendered/ontop.properties']=digest(rendered/'ontop.properties')
+            write_json(self.directory/'state.json',state,private=True)
+            if mode=='snapshot':
+                subprocess.run([sys.executable,str(honey/'semantic/check_config.py'),'--mapping',str(rendered/'mapping.ttl'),'--facts',str(rendered/'facts.ttl'),'--properties',str(rendered/'ontop.properties'),'--target-host',metadata['publication_authority']],check=True,cwd=ROOT)
             self.configure(honey,selected,secrets.token_hex(32))
         finally:
             for sock in reservations:sock.close()
-        self.up()
+        self.up(build=True)
 
-    def up(self):
+    def up(self,build=False):
         state=self.state()
-        for name,digest in state['honey_source_sha256'].items():
-            if hashlib.sha256((Path(state['honey_repository'])/name).read_bytes()).hexdigest()!=digest:
+        if not (self.directory/'compose.json').is_file():raise DemoError('Runtime preparation did not complete; inspect inputs and use a new directory')
+        if state.get('runtime_version')!=2:raise DemoError('Legacy demo directory: use the legacy launcher to clean up or create a new runtime directory')
+        for name,expected in state['honey_source_sha256'].items():
+            if digest(Path(state['honey_repository'])/name)!=expected:
                 raise DemoError('Original honey source changed; use a new demonstration directory')
-        print('Building only the two source backends, publisher and empty coordinator (Docker cache enabled).',flush=True)
+        for name,expected in state['runtime_input_sha256'].items():
+            if digest(self.directory/name)!=expected:raise DemoError('Staged input changed; create a new runtime directory')
+        print('Starting persistent federation runtime; build='+str(build),flush=True)
         try:
-            self.compose('build','cowrie-ontop','opencanary-fuseki','publisher','coordinator')
+            if build:self.compose('build','cowrie-ontop','opencanary-fuseki','publisher','coordinator')
             self.compose('up','-d','cowrie-ontop','opencanary-fuseki','coordinator')
             self.wait_ready()
-            published=self.compose('run','--rm','publisher','--manifest','/config/manifest.json',
-                '--output','/candidates/federation-'+uuid.uuid4().hex[:8],'--control-url','http://opencanary-fuseki:3031')
-            write_json(self.directory/'publication.json',json.loads(published.stdout))
-            state=self.state();state['status']='running';write_json(self.directory/'state.json',state)
+            control=self.compose('run','--rm','--no-deps','--entrypoint','python','publisher','-c',
+                "import sys,os,json;sys.path.insert(0,'/app/opencanary');from publish_snapshot import Control;print(json.dumps(Control('http://opencanary-fuseki:3031',os.environ['SNAPSHOT_TOKEN']).state()))")
+            accepted=json.loads(control.stdout)
+            if accepted['revision']==0:
+                published=self.compose('run','--rm','publisher','--manifest','/config/manifest.json',
+                    '--output','/candidates/federation-'+uuid.uuid4().hex[:8],'--control-url','http://opencanary-fuseki:3031')
+                write_json(self.directory/'publication.json',json.loads(published.stdout))
+            else:
+                manifest=json.loads((self.directory/'canary-manifest.json').read_text())
+                expected={key:manifest[key] for key in ['contract_version','publication_authority','deployment_uuid','source_namespace_uuid']}
+                if accepted['integrity']['binding']!=expected:raise DemoError('Accepted RDF publication belongs to different source identities')
+                print('OpenCanary snapshot already published; preserving accepted revision '+str(accepted['revision']))
+            self.check_sources()
+            state=self.state();state['status']='running';write_json(self.directory/'state.json',state,private=True)
+            public={'cowrie':state['source_metadata'],'opencanary':{'kind':'synthetic-jsonl','label':'Artificial OpenCanary SSH events'},'endpoints':state['endpoints']}
+            write_json(self.directory/'sources.json',public)
             print('Both source endpoints and the empty federation coordinator are ready.',flush=True)
             self.status()
         except Exception:
@@ -151,14 +208,14 @@ ontop.allowRetrievingBlackBoxViewMetadataFromDB=true
 
     def configure(self,honey,ports,token):
         def bind(source,target):return {'type':'bind','source':str(source),'target':target,'read_only':True,'bind':{'create_host_path':False}}
-        root=ROOT; d=self.directory
+        root=ROOT; d=self.directory;state=self.state()
         services={
-          'cowrie-db':{'image':'postgres:17','environment':{'POSTGRES_DB':'semantic_test','POSTGRES_USER':'fixture_admin','POSTGRES_PASSWORD':'fixture-admin-only'},
-            'volumes':['cowrie-db:/var/lib/postgresql/data',bind(honey/'postgres/schema.sql','/docker-entrypoint-initdb.d/01-schema.sql'),bind(honey/'semantic/tests/fixture.sql','/docker-entrypoint-initdb.d/02-fixture.sql')],
+          'cowrie-db':{'image':'postgres:17','environment':{'POSTGRES_DB':'semantic_test','POSTGRES_USER':'fixture_admin','POSTGRES_PASSWORD':state['database_password']},
+            'volumes':['cowrie-db:/var/lib/postgresql/data'],
             'healthcheck':{'test':['CMD-SHELL','pg_isready -U fixture_admin -d semantic_test'],'interval':'2s','timeout':'3s','retries':30}},
-          'cowrie-reader':{'image':'postgres:17','environment':{'PGPASSWORD':'fixture-admin-only','SEMANTIC_DB_PASSWORD':'fixture-reader-only'},
+          'cowrie-reader':{'image':'postgres:17','environment':{'PGPASSWORD':state['database_password'],'SEMANTIC_DB_PASSWORD':state['reader_password']},
             'entrypoint':['psql'],'command':['-h','cowrie-db','-U','fixture_admin','-d','semantic_test','-v','db=semantic_test','-f','/role.sql'],
-            'volumes':[bind(honey/'semantic/database-role.sql','/role.sql')], 'depends_on':{'cowrie-db':{'condition':'service_healthy'}}},
+            'volumes':[bind(honey/'semantic/database-role.sql','/role.sql')], 'depends_on':{'cowrie-init':{'condition':'service_completed_successfully'}}},
           'cowrie-ontop':{'build':{'context':str(honey/'semantic'),'dockerfile':'Dockerfile'},'image':'honey-federation-ontop:5.5.0',
             'environment':{'ONTOP_JAVA_ARGS':'-Dserver.address=0.0.0.0 -Djava.net.preferIPv4Stack=true'},
             'command':['--port=8380','--mapping=/opt/ontop/input/mapping.ttl','--ontology=/opt/ontop/ontology/honeypot.ttl',
@@ -173,10 +230,17 @@ ontop.allowRetrievingBlackBoxViewMetadataFromDB=true
             'ports':[f'127.0.0.1:{ports[1]}:3030']},
           'publisher':{'profiles':['admin'],'build':{'context':str(root),'dockerfile':'opencanary/Dockerfile.publisher'},'image':'honey-federation-publisher:local',
             'user':'10001:10001','read_only':True,'tmpfs':['/tmp'],'environment':{'SNAPSHOT_TOKEN':token},
-            'volumes':['canary-candidates:/candidates',bind(d/'canary-manifest.json','/config/manifest.json'),bind(root/'opencanary/fixtures','/fixtures')]},
+            'volumes':['canary-candidates:/candidates',bind(d/'canary-manifest.json','/config/manifest.json'),bind(d/'artificial-inputs','/fixtures')]},
           'coordinator':{'build':{'context':str(root),'dockerfile':'federation/Dockerfile'},'image':'honey-federation-coordinator:6.3.0',
             'user':'10001:10001','read_only':True,'tmpfs':['/tmp'],'cap_drop':['ALL'],'security_opt':['no-new-privileges:true'],
             'ports':[f'127.0.0.1:{ports[2]}:3030']}}
+        services['cowrie-init']={'image':'postgres:17','entrypoint':['bash','/init-source.sh'],
+            'environment':{'PGHOST':'cowrie-db','PGDATABASE':'semantic_test','PGUSER':'fixture_admin',
+                'PGPASSWORD':state['database_password'],'SOURCE_MODE':state['mode'],
+                'SOURCE_FINGERPRINT':state['source_fingerprint'],
+                'ARCHIVE_SHA256':state['source_metadata'].get('archive_sha256','')},
+            'volumes':[bind(d/'source-inputs','/source'),bind(d/'init-source.sh','/init-source.sh')],
+            'depends_on':{'cowrie-db':{'condition':'service_healthy'}}}
         write_json(d/'compose.json',{'services':services,'networks':{'default':{'driver':'bridge'}},
                     'volumes':{'cowrie-db':{},'canary-rdf':{},'canary-candidates':{}}},private=True)
 
@@ -199,6 +263,7 @@ ontop.allowRetrievingBlackBoxViewMetadataFromDB=true
         print('Project: '+state['project'])
         for name,url in state['endpoints'].items():print(name+': '+url)
         print('State: '+state['status'])
+        print('Source mode: '+state.get('mode','legacy fixture'))
 
     def query(self,name):
         path=next((p for p in sorted(QUERIES.glob('*.rq')) if p.stem==name or p.name==name or p.stem.startswith(name+'-')),None)
@@ -213,30 +278,35 @@ ontop.allowRetrievingBlackBoxViewMetadataFromDB=true
         for path in sorted(QUERIES.glob('*.rq')):
             print('\n'+path.stem,flush=True)
             result=self.query(path.stem);results[path.stem]=result
-        validate_results(results,state)
+        if state.get('mode','fixture')=='fixture':validate_results(results,state)
+        else:self.check_sources()
         after=rows(http_query(state['endpoints']['coordinator'],'SELECT (COUNT(*) AS ?triples) WHERE { ?s ?p ?o }'))
         if after!=empty:raise DemoError('Coordinator local graph changed during federation')
         out=self.directory/'results';out.mkdir(exist_ok=True)
         for name,result in results.items():
             write_json(out/(name+'.json'),result)
             (out/(name+'.tsv')).write_text(table(result))
-        report={'status':'passed','coordinator_local_triples':0,'source_authentication_counts':{'Cowrie':4,'OpenCanary':6},
-                'shared_pair_count':1,'shared_pair_attempts':{'Cowrie':1,'OpenCanary':2},
+        report={'status':'passed','coordinator_local_triples':0,'source_authentication_counts':{'Cowrie':0,'OpenCanary':0,**{r['source']:int(r['attempts']) for r in rows(results['02-counts-by-deployment'])}},
+                'shared_pair_count':len(rows(results['01-shared-credentials'])),'mode':state.get('mode','fixture'),
                 'queries':{name:len(rows(result)) for name,result in results.items()},
                 'honey_revision':state['honey_revision'],'honey_source_sha256':state['honey_source_sha256'],
-                'canary_fixture_sha256':hashlib.sha256((ROOT/'opencanary/fixtures/events.jsonl').read_bytes()).hexdigest(),
+                'source_metadata':state.get('source_metadata',{'kind':'legacy-fixture'}),
+                'source_fingerprint':state.get('source_fingerprint'),
+                'canary_fixture_sha256':digest(self.directory/'artificial-inputs/events.jsonl') if state.get('runtime_version')==2 else digest(ROOT/'opencanary/fixtures/events.jsonl'),
                 'query_sha256':{p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in QUERIES.glob('*.rq')},
                 'ontology_import_sha256':json.loads((ROOT/'fuseki/proof/generated/imports.json').read_text()),
                 'software_versions':{'Ontop':'5.5.0','Fuseki':'6.3.0','PostgreSQL':'17'}}
         write_json(out/'verification.json',report)
-        print('\nPASS: actual SERVICE join, distinct deployments, optional evidence and source addresses verified.')
+        print('\nPASS: fixture federation results verified.' if state.get('mode','fixture')=='fixture' else '\nPASS: snapshot source identities and queries verified; observed results saved without fixture-count assumptions.')
         print('Machine-readable results: '+str(out))
         return report
 
     def prove_failure(self):
         endpoint=self.state()['endpoints']['coordinator'];query=(QUERIES/'01-shared-credentials.rq').read_text()
         baseline=rows(http_query(endpoint,query))
-        if len(baseline)!=1:raise DemoError('Expected one shared pair before outage')
+        if not baseline:
+            query=(QUERIES/'02-counts-by-deployment.rq').read_text()
+            baseline=rows(http_query(endpoint,query))
         print('Stopping ONLY this demo\'s OpenCanary endpoint; the non-SILENT federated query must fail.',flush=True)
         self.compose('stop','opencanary-fuseki')
         failure=None
@@ -257,18 +327,35 @@ ontop.allowRetrievingBlackBoxViewMetadataFromDB=true
         proof={'status':'passed','unavailable_source':'opencanary-fuseki','query_failed':True,
                'error':failure,'rows_after_restart':len(recovered)}
         out=self.directory/'results';out.mkdir(exist_ok=True);write_json(out/'source-failure-proof.json',proof)
-        print('PASS: source outage caused a query error; restoring the endpoint restored the shared pair.')
+        print('PASS: source outage caused a query error; restoring the endpoint restored the prior results.')
         return proof
 
     def logs(self):
         result=self.compose('logs','--no-color');print(result.stdout+result.stderr)
 
+    def check_sources(self):
+        state=self.state();observed={}
+        for name,expected in [('cowrie',state['cowrie_deployment']),('opencanary',state['canary_deployment'])]:
+            endpoint=state['endpoints'][name]
+            pattern=f'PREFIX e: <https://example.org/honeypot/evidence/> ASK {{ ?dataset a e:SourceDataset ; e:sourceDeployment <{expected}> }}'
+            if not http_query(endpoint,pattern)['boolean']:raise DemoError(name+' source identity is not available')
+            query='PREFIX e: <https://example.org/honeypot/evidence/> SELECT (COUNT(DISTINCT ?o) AS ?attempts) WHERE { ?o a e:AuthenticationObservation }'
+            observed[name]=int(rows(http_query(endpoint,query))[0]['attempts'])
+        write_json(self.directory/'source-checks.json',observed)
+        print('Source identities and authentication queries verified: '+str(observed))
+
     def stop(self):
+        state=self.state();self.compose('--profile','admin','down','--remove-orphans')
+        state['status']='stopped';write_json(self.directory/'state.json',state,private=True)
+        print('Stopped ONLY '+state['project']+'; persistent volumes, configuration and results retained.')
+
+    def reset(self,confirmed=False):
+        if not confirmed:raise DemoError('Reset deletes this runtime database/RDF/candidate volumes; supply --yes explicitly')
         state=self.state();self.compose('--profile','admin','down','--volumes','--remove-orphans')
         remaining=subprocess.check_output(['docker','volume','ls','--filter','label=com.docker.compose.project='+state['project'],'--format','{{.Name}}'],env=self.env,text=True)
-        if remaining.strip():raise DemoError('Some demo volumes remain')
-        state['status']='stopped';write_json(self.directory/'state.json',state)
-        print('Removed ONLY '+state['project']+' containers, network and volumes. Results and logs remain in '+str(self.directory))
+        if remaining.strip():raise DemoError('Some runtime volumes remain')
+        state['status']='reset';write_json(self.directory/'state.json',state,private=True)
+        print('Reset ONLY '+state['project']+' volumes; staged inputs and results retained. Run up to initialize again.')
 
 
 def validate_results(results,state):
@@ -302,12 +389,18 @@ def main():
     parser.add_argument('--directory',type=Path,default=DEFAULT,help='Persistent demo state/results directory')
     sub=parser.add_subparsers(dest='action',required=True)
     start=sub.add_parser('start');start.add_argument('--honey',type=Path,default=ROOT.parent/'honey')
+    start.add_argument('--mode',choices=['fixture','snapshot'],default='fixture')
+    start.add_argument('--snapshot',type=Path,help='Snapshot metadata JSON; requires --mode snapshot')
     for name in ['cowrie','opencanary','coordinator']:start.add_argument('--'+name+'-port',type=int,default=0,help='0 selects a free loopback port')
-    for action in ['up','status','run','prove-failure','logs','stop']:sub.add_parser(action)
+    up=sub.add_parser('up');up.add_argument('--build',action='store_true')
+    reset=sub.add_parser('reset');reset.add_argument('--yes',action='store_true')
+    for action in ['status','run','prove-failure','logs','stop']:sub.add_parser(action)
     query=sub.add_parser('query');query.add_argument('name',help='Query number, filename or stem, e.g. 01')
     args=parser.parse_args();demo=Demo(args.directory)
     try:
-        if args.action=='start':demo.start(args.honey,[args.cowrie_port,args.opencanary_port,args.coordinator_port])
+        if args.action=='start':demo.start(args.honey,[args.cowrie_port,args.opencanary_port,args.coordinator_port],args.mode,args.snapshot)
+        elif args.action=='up':demo.up(args.build)
+        elif args.action=='reset':demo.reset(args.yes)
         elif args.action=='prove-failure':demo.prove_failure()
         elif args.action=='query':demo.query(args.name)
         else:getattr(demo,args.action)()

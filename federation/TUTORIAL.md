@@ -1,6 +1,6 @@
 # Run and inspect the federation demonstration
 
-This tutorial runs two independent local SPARQL sources and an empty federation coordinator. You can inspect the query files, submit them yourself with curl, see the returned bindings, and deliberately interrupt one source. The source data stays in PostgreSQL/Ontop and OpenCanary's materialized RDF/Fuseki; the coordinator does not import either dataset.
+For persistent fixture/snapshot modes and real-data input requirements, see [SOURCES.md](SOURCES.md). This tutorial runs two independent local SPARQL sources and an empty federation coordinator. You can inspect the query files, submit them yourself with curl, see the returned bindings, and deliberately interrupt one source. The source data stays in PostgreSQL/Ontop and OpenCanary's materialized RDF/Fuseki; the coordinator does not import either dataset.
 
 The demonstration uses the original honey repository's controlled SQL fixture and the derivative's synthetic native JSONL fixture. It does not replay production logs, change deployment credentials, or repeat live SSH capture. Step 9 separately verified actual OpenCanary capture through publication. This harness focuses on query federation, so it starts only source backends, the one-shot publisher and the coordinator. Public HTTPS and `/data/` description services are covered by the preceding acceptance test, rather than started again here.
 
@@ -139,7 +139,7 @@ The outage is limited to this disposable project. It demonstrates that the succe
 "$PY" federation/demo.py --directory "$DEMO_DIR" stop
 ```
 
-This removes only the demo project's containers, network and three named volumes. The results, generated configuration and logs remain for inspection. Existing honey/OpenCanary deployments and their volumes are untouched. A stopped fixture can be rebuilt with `up`; choose a new directory to record a separate run. Do not run the earlier full acceptance suites again just to inspect these saved results.
+This stops only the demo project's containers and network. Volumes, results, configuration and logs remain. `up` restarts it using existing images/data without reloading the sources; `up --build` explicitly rebuilds images. To delete only this runtime's volumes, run `reset --yes`. That explicit action retains staged inputs and result files. Choose a new directory to record a separate source configuration. Existing honey/OpenCanary deployments and their volumes are untouched. Do not repeat the earlier acceptance suites merely to inspect saved results.
 
 ## Using published deployment endpoints later
 
