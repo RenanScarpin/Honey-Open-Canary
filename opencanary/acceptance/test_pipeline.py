@@ -25,7 +25,7 @@ from map_jsonl import E, C, O, RULES
 
 FIXTURE = ROOT/'opencanary/fixtures'
 LIVE_STREAM = '66d41436-4255-48ba-8b36-c24c89a172fc'
-PREFIX = '''PREFIX e: <https://example.org/honeypot/evidence/>
+PREFIX = '''PREFIX e: <https://w3id.org/honeystuff/evidence/>
 PREFIX o: <https://ontology.unifiedcyberontology.org/uco/observable/>
 PREFIX core: <https://ontology.unifiedcyberontology.org/uco/core/>
 PREFIX prov: <http://www.w3.org/ns/prov#>

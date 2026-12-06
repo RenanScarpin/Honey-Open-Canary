@@ -1,5 +1,5 @@
 # Diagnostic assertions only: never include this file in the production dataset.
-@prefix e: <https://example.org/honeypot/evidence/> .
+@prefix e: <https://w3id.org/honeystuff/evidence/> .
 @prefix owl: <http://www.w3.org/2002/07/owl#> .
 @prefix p: <urn:honey:fuseki-proof:> .
 

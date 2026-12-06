@@ -1,4 +1,4 @@
-PREFIX evidence: <https://example.org/honeypot/evidence/>
+PREFIX evidence: <https://w3id.org/honeystuff/evidence/>
 
 # These are known submissions, without an inferred execution outcome.
 SELECT ?observation ?session ?time ?command ?realm ?record

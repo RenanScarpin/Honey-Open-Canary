@@ -1,4 +1,4 @@
-PREFIX evidence: <https://example.org/honeypot/evidence/>
+PREFIX evidence: <https://w3id.org/honeystuff/evidence/>
 
 SELECT ?observation ?deployment ?session ?time ?username ?password ?outcome
 WHERE {

@@ -43,8 +43,8 @@ def snapshot_config(path):
         if stream.read(5)!=b'PGDMP':raise ValueError('Use a pg_dump custom-format archive (-Fc), including schema and data')
     # The rendered files must retain the original source identity and contain no markers.
     from rdflib import Graph,Namespace,RDF,URIRef
-    infra=Namespace('https://example.org/honeypot/infrastructure/')
-    evidence=Namespace('https://example.org/honeypot/evidence/')
+    infra=Namespace('https://w3id.org/honeystuff/infrastructure/')
+    evidence=Namespace('https://w3id.org/honeystuff/evidence/')
     import sys
     sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'semantic'))
     from identity import uuid_v8

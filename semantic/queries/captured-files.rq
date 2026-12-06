@@ -1,4 +1,4 @@
-PREFIX evidence: <https://example.org/honeypot/evidence/>
+PREFIX evidence: <https://w3id.org/honeystuff/evidence/>
 PREFIX core: <https://ontology.unifiedcyberontology.org/uco/core/>
 PREFIX observable: <https://ontology.unifiedcyberontology.org/uco/observable/>
 PREFIX types: <https://ontology.unifiedcyberontology.org/uco/types/>

@@ -407,9 +407,9 @@ ontop.allowRetrievingBlackBoxViewMetadataFromDB=true
         state=self.state();observed={}
         for name,expected in [('cowrie',state['cowrie_deployment']),('opencanary',state['canary_deployment'])]:
             endpoint=state['endpoints'][name]
-            pattern=f'PREFIX e: <https://example.org/honeypot/evidence/> ASK {{ ?dataset a e:SourceDataset ; e:sourceDeployment <{expected}> }}'
+            pattern=f'PREFIX e: <https://w3id.org/honeystuff/evidence/> ASK {{ ?dataset a e:SourceDataset ; e:sourceDeployment <{expected}> }}'
             if not http_query(endpoint,pattern)['boolean']:raise DemoError(name+' source identity is not available')
-            query='PREFIX e: <https://example.org/honeypot/evidence/> SELECT (COUNT(DISTINCT ?o) AS ?attempts) WHERE { ?o a e:AuthenticationObservation }'
+            query='PREFIX e: <https://w3id.org/honeystuff/evidence/> SELECT (COUNT(DISTINCT ?o) AS ?attempts) WHERE { ?o a e:AuthenticationObservation }'
             observed[name]=int(rows(http_query(endpoint,query))[0]['attempts'])
         write_json(self.directory/'source-checks.json',observed)
         print('Source identities and authentication queries verified: '+str(observed))

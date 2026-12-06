@@ -1,4 +1,4 @@
-PREFIX e: <https://example.org/honeypot/evidence/>
+PREFIX e: <https://w3id.org/honeystuff/evidence/>
 # Deliberate counterexample: these mandatory fields exclude OpenCanary attempts.
 # Zero rows is expected here, not evidence that OpenCanary observed no attempts.
 SELECT ?observation ?outcome ?session

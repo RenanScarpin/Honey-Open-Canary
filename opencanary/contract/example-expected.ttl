@@ -1,6 +1,6 @@
 # SYNTHETIC asserted example for mapping-v1.md; no ontology closure or software metadata.
-@prefix evidence: <https://example.org/honeypot/evidence/> .
-@prefix infra: <https://example.org/honeypot/infrastructure/> .
+@prefix evidence: <https://w3id.org/honeystuff/evidence/> .
+@prefix infra: <https://w3id.org/honeystuff/infrastructure/> .
 @prefix core: <https://ontology.unifiedcyberontology.org/uco/core/> .
 @prefix observable: <https://ontology.unifiedcyberontology.org/uco/observable/> .
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .

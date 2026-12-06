@@ -1,5 +1,5 @@
-PREFIX e: <https://example.org/honeypot/evidence/>
-PREFIX i: <https://example.org/honeypot/interaction/>
+PREFIX e: <https://w3id.org/honeystuff/evidence/>
+PREFIX i: <https://w3id.org/honeystuff/interaction/>
 PREFIX core: <https://ontology.unifiedcyberontology.org/uco/core/>
 PREFIX o: <https://ontology.unifiedcyberontology.org/uco/observable/>
 # Follow either directly reported event context or reported session context.

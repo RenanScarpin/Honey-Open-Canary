@@ -37,7 +37,7 @@ class TransactionalPublication(unittest.TestCase):
             req = Request(origin + '/ds/sparql', data=text.encode(), headers={'Content-Type':'application/sparql-query','Accept':'application/sparql-results+json'})
             with opener.open(req, timeout=30) as result:return json.load(result)
         def count():
-            return int(query('SELECT (COUNT(*) AS ?n) WHERE { ?s a <https://example.org/honeypot/evidence/SourceRecord> }')['results']['bindings'][0]['n']['value'])
+            return int(query('SELECT (COUNT(*) AS ?n) WHERE { ?s a <https://w3id.org/honeystuff/evidence/SourceRecord> }')['results']['bindings'][0]['n']['value'])
         def assert_private():
             for text in [
                 'ASK { ?s <urn:honey:private:state-json> ?o }',
@@ -113,7 +113,7 @@ class TransactionalPublication(unittest.TestCase):
             persisted=restart();self.assertEqual(persisted['revision'],accepted['revision'])
             self.assertEqual(persisted['candidate_id'],accepted['candidate_id']);self.assertEqual(persisted['integrity'],accepted['integrity'])
             self.assertEqual(count(),5);assert_private()
-            self.assertTrue(query('ASK { <https://example.org/honeypot/evidence/AuthenticationAccepted> a <https://example.org/honeypot/evidence/AuthenticationOutcome> }')['boolean'])
+            self.assertTrue(query('ASK { <https://w3id.org/honeystuff/evidence/AuthenticationAccepted> a <https://w3id.org/honeystuff/evidence/AuthenticationOutcome> }')['boolean'])
             # Public service remains query-only after replacement/restart.
             req=Request(origin+'/ds/sparql',data=b'INSERT DATA { <urn:forbidden> <urn:p> <urn:o> }',headers={'Content-Type':'application/sparql-update'})
             with self.assertRaises(HTTPError):opener.open(req,timeout=10)

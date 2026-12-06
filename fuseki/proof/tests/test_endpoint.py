@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[3]
 COMPOSE = ROOT / 'fuseki/proof/compose.yml'
 CONTRACT = ROOT / 'opencanary/contract'
 ORIGIN = 'http://127.0.0.1:' + os.environ.get('FUSEKI_PROOF_PORT', '19303')
-PREFIX = '''PREFIX e: <https://example.org/honeypot/evidence/>
+PREFIX = '''PREFIX e: <https://w3id.org/honeystuff/evidence/>
 PREFIX core: <https://ontology.unifiedcyberontology.org/uco/core/>
 PREFIX o: <https://ontology.unifiedcyberontology.org/uco/observable/>
 PREFIX p: <urn:honey:fuseki-proof:>

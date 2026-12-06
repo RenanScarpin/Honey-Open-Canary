@@ -1,4 +1,4 @@
-PREFIX infra: <https://example.org/honeypot/infrastructure/>
+PREFIX infra: <https://w3id.org/honeystuff/infrastructure/>
 PREFIX core: <https://ontology.unifiedcyberontology.org/uco/core/>
 PREFIX observable: <https://ontology.unifiedcyberontology.org/uco/observable/>
 

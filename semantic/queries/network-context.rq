@@ -1,4 +1,4 @@
-PREFIX inter: <https://example.org/honeypot/interaction/>
+PREFIX inter: <https://w3id.org/honeystuff/interaction/>
 PREFIX core: <https://ontology.unifiedcyberontology.org/uco/core/>
 PREFIX observable: <https://ontology.unifiedcyberontology.org/uco/observable/>
 

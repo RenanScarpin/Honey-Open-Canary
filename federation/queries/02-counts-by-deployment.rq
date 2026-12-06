@@ -1,4 +1,4 @@
-PREFIX e: <https://example.org/honeypot/evidence/>
+PREFIX e: <https://w3id.org/honeystuff/evidence/>
 SELECT ?source ?deployment (COUNT(DISTINCT ?observation) AS ?attempts)
        (COUNT(?outcome) AS ?withOutcome) (COUNT(?session) AS ?withSession)
 WHERE {

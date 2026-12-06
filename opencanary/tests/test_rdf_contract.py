@@ -14,8 +14,8 @@ CONTRACT = ROOT / "opencanary/contract"
 sys.path.insert(0, str(ROOT / "semantic"))
 from identity import uuid_v8
 
-E = Namespace("https://example.org/honeypot/evidence/")
-I = Namespace("https://example.org/honeypot/infrastructure/")
+E = Namespace("https://w3id.org/honeystuff/evidence/")
+I = Namespace("https://w3id.org/honeystuff/infrastructure/")
 C = Namespace("https://ontology.unifiedcyberontology.org/uco/core/")
 O = Namespace("https://ontology.unifiedcyberontology.org/uco/observable/")
 

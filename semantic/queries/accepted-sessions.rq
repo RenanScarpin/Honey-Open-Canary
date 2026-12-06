@@ -1,4 +1,4 @@
-PREFIX evidence: <https://example.org/honeypot/evidence/>
+PREFIX evidence: <https://w3id.org/honeystuff/evidence/>
 
 # Sessions with at least one explicitly accepted authentication attempt.
 SELECT DISTINCT ?deployment ?session
