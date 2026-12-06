@@ -1,0 +1,32 @@
+PREFIX e: <https://w3id.org/honeystuff/evidence/>
+PREFIX i: <https://w3id.org/honeystuff/interaction/>
+PREFIX core: <https://ontology.unifiedcyberontology.org/uco/core/>
+PREFIX o: <https://ontology.unifiedcyberontology.org/uco/observable/>
+# Follow either directly reported event context or reported session context.
+# Complete facet traversals stay INSIDE a single SERVICE block: blank-node
+# identifiers are never joined between requests or endpoints.
+SELECT ?source ?observation ?username ?password ?sourceAddress ?outcome ?session
+WHERE {
+  {
+    SERVICE <http://cowrie-ontop:8380/sparql> {
+      ?observation a e:AuthenticationObservation .
+      OPTIONAL { ?observation e:presentedUsername ?username }
+      OPTIONAL { ?observation e:presentedPassword ?password }
+      OPTIONAL { ?observation (e:networkConnection|e:inSession/i:sessionConnection)/core:hasFacet/o:src/core:hasFacet/o:addressValue ?sourceAddress }
+      OPTIONAL { ?observation e:authenticationOutcome ?outcome }
+      OPTIONAL { ?observation e:inSession ?session }
+    }
+    BIND("Cowrie" AS ?source)
+  } UNION {
+    SERVICE <http://opencanary-fuseki:3030/ds/sparql> {
+      ?observation a e:AuthenticationObservation .
+      OPTIONAL { ?observation e:presentedUsername ?username }
+      OPTIONAL { ?observation e:presentedPassword ?password }
+      OPTIONAL { ?observation (e:networkConnection|e:inSession/i:sessionConnection)/core:hasFacet/o:src/core:hasFacet/o:addressValue ?sourceAddress }
+      OPTIONAL { ?observation e:authenticationOutcome ?outcome }
+      OPTIONAL { ?observation e:inSession ?session }
+    }
+    BIND("OpenCanary" AS ?source)
+  }
+}
+ORDER BY ?source ?observation

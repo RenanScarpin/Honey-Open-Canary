@@ -1,0 +1,14 @@
+PREFIX evidence: <https://w3id.org/honeystuff/evidence/>
+
+SELECT ?observation ?deployment ?session ?time ?username ?password ?outcome
+WHERE {
+    ?observation a evidence:AuthenticationObservation ;
+        evidence:observedAtDeployment ?deployment .
+    OPTIONAL { ?observation evidence:inSession ?session }
+    OPTIONAL { ?observation evidence:observedAtTime ?time }
+    OPTIONAL { ?observation evidence:presentedUsername ?username }
+    OPTIONAL { ?observation evidence:presentedPassword ?password }
+    OPTIONAL { ?observation evidence:authenticationOutcome ?outcome }
+}
+ORDER BY ?deployment ?time ?observation
+LIMIT 100

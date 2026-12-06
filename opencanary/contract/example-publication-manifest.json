@@ -1,0 +1,20 @@
+{
+  "contract_version": 1,
+  "synthetic": true,
+  "publication_authority": "canary-contract.test",
+  "deployment_uuid": "92379263-9148-4233-b242-2462ccffb024",
+  "source_namespace_uuid": "aee1f892-0996-44f5-92b6-21366ffb2646",
+  "streams": [
+    {
+      "stream_uuid": "46d25355-e247-4931-81e8-dbf279998702",
+      "expected_node_id": "contract-ssh",
+      "path": "example-events.jsonl"
+    }
+  ],
+  "publication": {
+    "profile": "opencanary-fuseki-v1",
+    "opencanary_version": "0.9.10",
+    "fuseki_version": "6.3.0",
+    "ssh_banner": "SSH-2.0-OpenSSH_9.2p1 Debian-2+deb12u3"
+  }
+}

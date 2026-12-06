@@ -1,0 +1,76 @@
+{
+  "contract_version": 1,
+  "release": "0.9.10",
+  "tag": "v0.9.10",
+  "commit": "fb12e4fefbdb1b9acd1e5561a2614f827ab639ff",
+  "repository": "https://github.com/thinkst/opencanary",
+  "artifacts": [
+    {
+      "filename": "opencanary-0.9.10-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/6e/cc/4bdd95ad2b28bead5ebc5b68cf3696447d3b957f08b8c0103054f36ca446/opencanary-0.9.10-py3-none-any.whl",
+      "sha256": "5d745ed88ca92db0096c6811af0a893461df9ec6672bdd0bc58fc28114752486"
+    },
+    {
+      "filename": "opencanary-0.9.10.tar.gz",
+      "url": "https://files.pythonhosted.org/packages/29/f7/80c3d2c2e73ab77cc2d02581c6a18e9e0e7900a35da4ad50eb3bc39d89b4/opencanary-0.9.10.tar.gz",
+      "sha256": "7cfa77d861577a2cf8a415ef852fe8f03216497104e6b23ff05a0abd5b6e3b72"
+    }
+  ],
+  "runtime": {
+    "image": "python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64",
+    "linux_amd64_manifest": "sha256:1475c4f5b6bcb7d35e57661d6f5d7429ec4041275633c15f2b49350ac898276d",
+    "python_version": "3.12.16",
+    "platform": "linux/amd64",
+    "extras": [],
+    "dependency_lock_source": "https://raw.githubusercontent.com/thinkst/opencanary/fb12e4fefbdb1b9acd1e5561a2614f827ab639ff/uv.lock",
+    "dependency_lock_source_sha256": "baaa50972c18021dad9e8c039ab7a104e1d1673f25ff8bcb18533a08c633a9af",
+    "requirements_lock_sha256": "09e189aaa367f98ce315e86cdbc8feb57c54be052bcf81a9dcda1fabe7cf9fdf",
+    "package_count": 36
+  },
+  "reviewed_sources": {
+    "opencanary/modules/ssh.py": "088fa68ef95773cf17392f6f41e15007e4cbe249f8818a5a8cbb27d17509b66b",
+    "opencanary/logger.py": "e403a6a9232564c35d27ac0ea7691c1b6e4d60fcb1fe36e7f47eacc8b7d0272e",
+    "Dockerfile.stable": "65bb8528da9680313c8b75af414e648a5c27893c563fe914abf7937623f64cd6",
+    "pyproject.toml": "f0402a7ea045c7a078aa86d351794f2db4cac52b63d3221528e8449bc333b6cf",
+    "bin/opencanaryd": "60bbd5cb3226120dfdcffe7a0da6755763ccf59c686c637bd549d12d21ab7429",
+    "opencanary/modules/__init__.py": "6b0be46aaf1323e3c62f72fc46e37678339af789f7f193a6d3810c4590d8f23e",
+    "opencanary/data/settings.json": "f76e328d385e93d20cbb7de1ec9f666dde53f8675be51ad33c8b1e628f05f2c4"
+  },
+  "validation_status": "Standalone Linux amd64 image built and focused live SSH capture test passed on 2026-12-04; root publication stack remains on Cowrie.",
+  "build": {
+    "requirements_lock_sha256": "3c7fb4d827cb7b08193b434778ad7943782cd1a5703d4548bfdfc1f56e9b7040",
+    "tools": {
+      "pip": "26.3",
+      "wheel": "0.48.0",
+      "setuptools": "83.0.0",
+      "packaging": "26.2"
+    },
+    "os_packages_added": [],
+    "source_builds": [
+      "ntlmlib",
+      "ordereddict",
+      "simplejson"
+    ],
+    "isolated_build_resolution": false
+  },
+  "validation": {
+    "date": "2026-12-04",
+    "image": "honey-open-canary-capture:0.9.10",
+    "runtime_pins_verified": 36,
+    "uid_gid": "10001:10001",
+    "application_listeners": [
+      "tcp:2222"
+    ],
+    "read_only_rootfs": true,
+    "capture_events_observed": [
+      4000,
+      4001,
+      4002
+    ],
+    "password_authentication": "rejected; event outcome omitted",
+    "keys_and_logs_survive_recreation": true,
+    "health_check_creates_events": false,
+    "test_command": "HONEY_OPENCANARY_INTEGRATION=1 python3 -m unittest discover -s opencanary/tests -p test_capture.py -v",
+    "native_logs": "Only synthetic test traffic; temporary logs not committed."
+  }
+}

@@ -1,0 +1,12 @@
+PREFIX evidence: <https://w3id.org/honeystuff/evidence/>
+
+# Sessions with at least one explicitly accepted authentication attempt.
+SELECT DISTINCT ?deployment ?session
+WHERE {
+    ?observation a evidence:AuthenticationObservation ;
+        evidence:observedAtDeployment ?deployment ;
+        evidence:inSession ?session ;
+        evidence:authenticationOutcome evidence:AuthenticationAccepted .
+}
+ORDER BY ?deployment ?session
+LIMIT 100

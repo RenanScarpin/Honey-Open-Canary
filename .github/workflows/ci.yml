@@ -19,19 +19,6 @@ env:
 jobs:
   rust:
     runs-on: ubuntu-24.04
-    services:
-      postgres:
-        image: postgres:17
-        env:
-          POSTGRES_USER: cowrie
-          POSTGRES_PASSWORD: cowrie
-          POSTGRES_DB: cowrie_test
-        ports: ["5432:5432"]
-        options: >-
-          --health-cmd "pg_isready -U cowrie" --health-interval 5s
-          --health-timeout 5s --health-retries 10
-    env:
-      HONEY_TEST_PG: host=127.0.0.1 port=5432 user=cowrie password=cowrie dbname=cowrie_test
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: |
@@ -46,16 +33,60 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: docker build --tag honey:ci .
-      - name: binaries run in the runtime image
+      - name: validate private Compose wiring and certificate commands
+        run: python3 -m unittest discover -s semantic/tests -p test_deployment.py -v
+      - name: check browser result utilities
+        run: node --test federation/web/tests/*.test.js
+      - run: docker build --tag honey-open-canary:ci .
+      - name: runtime image contains only the description server
         run: |
-          set +e
-          docker run --rm --entrypoint honey-import honey:ci
-          test $? -eq 2
-      - run: docker run --rm --entrypoint sh honey:ci -c 'test -x /usr/local/bin/stats-gen.sh && test -x /usr/local/bin/wordlist-gen.sh'
+          docker run --rm --entrypoint sh honey-open-canary:ci -ec '
+            test -x /usr/local/bin/honey-web
+            test ! -e /usr/local/bin/honey-import
+          '
+      - run: docker build -f opencanary/Dockerfile.publisher --tag honey-publisher:ci .
+
+  semantic:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: Honey-Open-Canary
+    env:
+      COMPOSE_PROJECT_NAME: honey-open-canary-ci-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: Honey-Open-Canary
+      - name: install semantic test requirements
+        run: |
+          python3 -m venv semantic/.venv
+          semantic/.venv/bin/python -m pip install -r semantic/requirements.txt -r opencanary/tests/requirements.txt
+      - name: prepare imports and verify offline resolution
+        run: |
+          semantic/.venv/bin/python semantic/dependencies.py
+          semantic/.venv/bin/python semantic/dependencies.py --offline
+      - name: check pinned dependencies offline
+        run: semantic/.venv/bin/python -m unittest discover -s semantic/tests -p test_dependencies.py -v
+      - name: check mapping, identities and publication offline
+        run: |
+          semantic/.venv/bin/python -m unittest discover -s opencanary/tests -p 'test_*.py' -v
+          semantic/.venv/bin/python -m unittest discover -s federation/tests -v
+          semantic/.venv/bin/python fuseki/proof/prepare.py
+      - name: accept controlled SSH capture through the root publication stack
+        env:
+          HONEY_OPENCANARY_ACCEPTANCE: "1"
+          HONEY_ACCEPTANCE_ARTIFACTS: opencanary/generated/ci-acceptance
+        run: semantic/.venv/bin/python -m unittest discover -s opencanary/acceptance -p test_pipeline.py -v
+      - name: show acceptance diagnostics on failure
+        if: failure()
+        run: |
+          for file in opencanary/generated/ci-acceptance/summary.json opencanary/generated/ci-acceptance/failure.log; do
+            if [ -f "$file" ]; then cat "$file"; fi
+          done
 
   shell:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: shellcheck scripts/*.sh nginx/*.sh postgres/*.sh
+      - run: shellcheck scripts/*.sh nginx/*.sh federation/*.sh

@@ -1,0 +1,37 @@
+{
+  "description": "Credential inventory of the controlled synthetic Cowrie fixture; not a live capture or a second endpoint.",
+  "source_repository": "honey",
+  "source_path": "semantic/tests/fixture.sql",
+  "source_git_revision": "a7be794aedc4afd6b1a949e66b730ed24b2ee0fd",
+  "source_sha256": "5e8af543087873c3ed395fb05b460122bff8331649dca69010bf1c3576ca5cef",
+  "authentications": [
+    {
+      "username": "root",
+      "password": "wrong"
+    },
+    {
+      "username": "root",
+      "password": "synthetic-password"
+    },
+    {
+      "username": null,
+      "password": ""
+    },
+    {
+      "username": "reader",
+      "password": null
+    }
+  ],
+  "expected_shared_pairs": [
+    [
+      "root",
+      "synthetic-password"
+    ]
+  ],
+  "expected_cowrie_only_complete_pairs": [
+    [
+      "root",
+      "wrong"
+    ]
+  ]
+}

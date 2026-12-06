@@ -1,178 +1,112 @@
-name: honey
+name: honey-open-canary
 
 services:
-  postgres:
-    image: postgres:17
-    container_name: postgres
+  opencanary:
     restart: unless-stopped
-    network_mode: host
-    env_file: .env
-    environment:
-      - POSTGRES_DB=${POSTGRES_DB}
-      - POSTGRES_USER=${POSTGRES_USER}
-      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
-      - PGDATA=/var/lib/postgresql/data
-    entrypoint: ["/bin/bash", "/docker-entrypoint-custom.sh"]
+    platform: linux/amd64
+    build: ./opencanary
+    image: honey-open-canary-capture:0.9.10
+    init: true
+    user: "10001:10001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    ports:
+      - "${OPENCANARY_BIND_ADDRESS:-127.0.0.1}:${OPENCANARY_SSH_PORT:-3222}:2222"
     volumes:
-      - postgres-data:/var/lib/postgresql/data
-      - ./postgres/entrypoint.sh:/docker-entrypoint-custom.sh:ro
+      - ssh-keys:/var/lib/opencanary/keys
+      - capture-logs:/var/log/opencanary
+    tmpfs:
+      - /run/opencanary:uid=10001,gid=10001,mode=0700
+      - /tmp:mode=1777
     healthcheck:
-      test: ["CMD-SHELL", "PGPASSWORD=${POSTGRES_PASSWORD} psql -h 127.0.0.1 -U ${POSTGRES_USER} -d ${POSTGRES_DB} -c 'SELECT 1' -q -t"]
-      interval: 5s
+      # Inspect the listener without manufacturing SSH capture records.
+      test: ["CMD", "python", "-c", "from pathlib import Path; assert any(row.split()[1].endswith(':08AE') and row.split()[3] == '0A' for row in Path('/proc/net/tcp').read_text().splitlines()[1:])"]
+      interval: 30s
       timeout: 5s
-      retries: 10
+      start_period: 30s
+      retries: 3
 
-  postgres-init:
-    image: postgres:17
-    network_mode: host
-    env_file: .env
-    depends_on:
-      postgres:
-        condition: service_healthy
-    environment:
-      - PGPASSWORD=${POSTGRES_PASSWORD}
-    entrypoint: ["psql"]
-    command: ["-h", "127.0.0.1", "-p", "${POSTGRES_PORT}", "-U", "${POSTGRES_USER}", "-d", "${POSTGRES_DB}", "-v", "ON_ERROR_STOP=1", "-f", "/schema.sql"]
-    volumes:
-      - ./postgres/schema.sql:/schema.sql:ro
-    restart: "no"
-
-  cowrie:
-    build: ./cowrie
-    container_name: cowrie
+  fuseki:
     restart: unless-stopped
-    network_mode: host
-    env_file: .env
-    depends_on:
-      postgres-init:
-        condition: service_completed_successfully
-    volumes:
-      - ./config/cowrie.cfg:/tmp/cowrie.cfg.template:ro
-      - ./cowrie/var/log/cowrie:/cowrie/cowrie-git/var/log/cowrie
-      - ./cowrie/var/lib/cowrie:/cowrie/cowrie-git/var/lib/cowrie
-
-  # GeoIP database downloader: runs once, skips if the databases exist
-  geoip-init:
     build:
-      context: ./scripts
-      dockerfile: Dockerfile.geoip-init
-    restart: "no"
+      context: .
+      dockerfile: fuseki/publication/Dockerfile
+    image: honey-snapshot-publication:6.3.0
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
     environment:
-      - GEOIP_DIR=/geoip
+      SNAPSHOT_TOKEN: ${SNAPSHOT_TOKEN:?Set a private snapshot control token}
+      ALLOW_TEST_FAULTS: "0"
+    command: ["/input/imports.json", "/data/db"]
     volumes:
-      - ./scripts/geoip-init.sh:/geoip-init.sh:ro
-      - geoip:/geoip
-    entrypoint: ["/bin/sh", "/geoip-init.sh"]
+      - publication-data:/data
+      - ./fuseki/proof/generated:/input:ro
+      - ./semantic/cache:/cache:ro
 
-  # Stats generator: runs on startup, then every 5 minutes
-  stats-gen:
-    build: .
-    image: honey:local
-    restart: unless-stopped
-    network_mode: host
-    env_file: .env
-    environment:
-      - POSTGRES_HOST=${POSTGRES_HOST:-127.0.0.1}
-      - POSTGRES_PORT=${POSTGRES_PORT:-5432}
-      - POSTGRES_DB=${POSTGRES_DB}
-      - POSTGRES_USER=${POSTGRES_USER}
-      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
-      - STATS_DIR=/stats
-      - WORDLIST_DIR=/wordlists
-      - GEOIP_COUNTRY_DB=/geoip/country.mmdb
-      - GEOIP_ASN_DB=/geoip/asn.mmdb
-    volumes:
-      - stats:/stats
-      - wordlists:/wordlists:ro
-      - geoip:/geoip:ro
-    entrypoint: ["/usr/local/bin/stats-gen.sh"]
-    depends_on:
-      postgres-init:
-        condition: service_completed_successfully
-      geoip-init:
-        condition: service_completed_successfully
-
-  # Bloom filter builder: runs once, skips if a current-format filter exists
-  bloom-init:
-    build: .
-    image: honey:local
-    restart: "no"
-    network_mode: host
-    environment:
-      - BLOOM_DIR=/bloom
-      # Space-separated URLs, streamed one at a time and never written to disk.
-      # Lists: xato-net 1 M, NCSC 100 k, Pwdb top 1 M, probable top 12 k, darkweb 2017 top 10 k.
-      # Override in .env to customise.
-      - BLOOM_WORDLIST_URLS=${BLOOM_WORDLIST_URLS:-https://raw.githubusercontent.com/danielmiessler/SecLists/master/Passwords/Common-Credentials/xato-net-10-million-passwords-1000000.txt https://raw.githubusercontent.com/danielmiessler/SecLists/master/Passwords/Common-Credentials/100k-most-used-passwords-NCSC.txt https://raw.githubusercontent.com/danielmiessler/SecLists/master/Passwords/Common-Credentials/Pwdb_top-1000000.txt https://raw.githubusercontent.com/danielmiessler/SecLists/master/Passwords/Common-Credentials/probable-v2_top-12000.txt https://raw.githubusercontent.com/danielmiessler/SecLists/master/Passwords/Common-Credentials/darkweb2017_top-10000.txt}
-    volumes:
-      - bloom:/bloom
-    entrypoint: ["honey-bloom"]
-
-  # Wordlist generator: runs on startup, then every 6 hours
-  wordlist-gen:
-    build: .
-    image: honey:local
-    restart: unless-stopped
-    network_mode: host
-    env_file: .env
-    environment:
-      - POSTGRES_HOST=${POSTGRES_HOST:-127.0.0.1}
-      - POSTGRES_PORT=${POSTGRES_PORT:-5432}
-      - POSTGRES_DB=${POSTGRES_DB}
-      - POSTGRES_USER=${POSTGRES_USER}
-      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
-      - WORDLIST_DIR=/wordlists
-      - BLOOM_DIR=/bloom
-    volumes:
-      - wordlists:/wordlists
-      - bloom:/bloom
-    entrypoint: ["/usr/local/bin/wordlist-gen.sh"]
-    depends_on:
-      bloom-init:
-        condition: service_completed_successfully
-      postgres-init:
-        condition: service_completed_successfully
-
-  # Stats dashboard: serves the files from stats-gen and wordlist-gen
   web:
     build: .
-    image: honey:local
-    container_name: web
+    image: honey-open-canary:local
     user: nobody
-    entrypoint: ["honey-web"]
+    entrypoint: [honey-web]
     restart: unless-stopped
-    network_mode: host
     environment:
-      - RECAPTCHA_SITE_KEY=${RECAPTCHA_SITE_KEY}
-      - RECAPTCHA_SECRET_KEY=${RECAPTCHA_SECRET_KEY}
-      - RECAPTCHA_MIN_SCORE=${RECAPTCHA_MIN_SCORE:-0.5}
-      - WORDLIST_DIR=/wordlists
-      - STATS_DIR=/stats
-      - COWRIE_LOG=/cowrie-log/cowrie.json
-    volumes:
-      - wordlists:/wordlists:ro
-      - stats:/stats:ro
-      - ./cowrie/var/log/cowrie:/cowrie-log:ro
+      TARGET_HOST: ${TARGET_HOST:?Set the publication authority}
+      SEMANTIC_DEPLOYMENT_ID: ${SEMANTIC_DEPLOYMENT_ID:?Set the persistent deployment UUID}
+      SEMANTIC_SPARQL_URL: http://fuseki:3030/ds/sparql
+      BIND: 0.0.0.0:8373
 
-  # Nginx: routes ports 80 and 443 by Host header
+  publisher:
+    profiles: [publication-admin]
+    build:
+      context: .
+      dockerfile: opencanary/Dockerfile.publisher
+    image: honey-open-canary-publisher:local
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      SNAPSHOT_TOKEN: ${SNAPSHOT_TOKEN:?Set a private snapshot control token}
+    volumes:
+      - capture-logs:/capture:ro
+      - candidates:/candidates
+      - type: bind
+        source: ./opencanary/generated/deployment/manifest.json
+        target: /config/manifest.json
+        read_only: true
+        bind:
+          create_host_path: false
+    depends_on:
+      fuseki:
+        condition: service_started
+
   nginx:
     build: ./nginx
-    container_name: nginx
     restart: unless-stopped
-    network_mode: host
-    env_file: .env
     environment:
-      - TARGET_HOST=${TARGET_HOST}
+      TARGET_HOST: ${TARGET_HOST}
+      SPARQL_UPSTREAM: http://fuseki:3030/ds/sparql
+      RUST_UPSTREAM: http://web:8373
+    ports:
+      - "${PROXY_BIND_ADDRESS:-127.0.0.1}:${PROXY_HTTP_PORT:-18080}:80"
+      - "${PROXY_BIND_ADDRESS:-127.0.0.1}:${PROXY_HTTPS_PORT:-18443}:443"
     volumes:
       - ./letsencrypt:/etc/letsencrypt:ro
       - ./certbot/www:/var/www/certbot:ro
     depends_on:
-      - web
+      fuseki:
+        condition: service_started
+      web:
+        condition: service_started
 
   # Certbot: renews certificates every 12 hours
   certbot:
     image: certbot/certbot:v5.8.0@sha256:f70ad0adbb7e117f0fe42a63c553f28ea451edabc0148757b6efcd9735acaa20
-    network_mode: host
     volumes:
       - ./letsencrypt:/etc/letsencrypt
       - ./certbot/www:/var/www/certbot
@@ -183,9 +117,13 @@ services:
         sleep 12h & wait $${!};
       done"
 
+
+networks:
+  default:
+    driver: bridge
+
 volumes:
-  postgres-data:
-  wordlists:
-  stats:
-  bloom:
-  geoip:
+  ssh-keys:
+  capture-logs:
+  publication-data:
+  candidates:

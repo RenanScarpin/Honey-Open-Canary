@@ -1,0 +1,10 @@
+PREFIX e: <https://w3id.org/honeystuff/evidence/>
+# Deliberate counterexample: these mandatory fields exclude OpenCanary attempts.
+# Zero rows is expected here, not evidence that OpenCanary observed no attempts.
+SELECT ?observation ?outcome ?session
+WHERE {
+  SERVICE <http://opencanary-fuseki:3030/ds/sparql> {
+    ?observation a e:AuthenticationObservation ;
+      e:authenticationOutcome ?outcome ; e:inSession ?session .
+  }
+}

@@ -1,0 +1,65 @@
+{
+  "status": "passed",
+  "coordinator_local_triples": 0,
+  "source_authentication_counts": {
+    "Cowrie": 4,
+    "OpenCanary": 6
+  },
+  "shared_pair_count": 1,
+  "shared_pair_attempts": {
+    "Cowrie": 1,
+    "OpenCanary": 2
+  },
+  "queries": {
+    "01-shared-credentials": 1,
+    "02-counts-by-deployment": 2,
+    "03-source-address-context": 10,
+    "04-credential-inventory": 4,
+    "05-required-unsupported-fields": 0
+  },
+  "honey_revision": "a7be794aedc4afd6b1a949e66b730ed24b2ee0fd",
+  "honey_source_sha256": {
+    "semantic/identity.py": "373613d8074f918701fadc9c3f13804fa347111ea960426a2b21d8181f430710",
+    "semantic/mapping.ttl": "802fd6634ba59e398725d833cc9010fd10f51f65b47dceb9663be297a3f334f7",
+    "semantic/facts.ttl": "311afccadd50cf83c82030d1fb90b9335dec906c416db86584495ea5c5b88604",
+    "semantic/database-role.sql": "b5dbbdd802666bad0e091ce1958c6630518981098b329841bdbcc7638e1e4300",
+    "semantic/tests/fixture.sql": "5e8af543087873c3ed395fb05b460122bff8331649dca69010bf1c3576ca5cef",
+    "semantic/Dockerfile": "1d637cdc5cb227f9964035f2ab5bc911088be349ac7e9b77913d4c3591ce221b",
+    "postgres/schema.sql": "506c938f5e22c75d817878b845b66ca6040bbc4ee30324052b41826deb1b4361"
+  },
+  "canary_fixture_sha256": "5454a9c9d0082e3b8283e61b28197e2e49a0a3d262cd31b21d20fd25d19eb60b",
+  "query_sha256": {
+    "03-source-address-context.rq": "134d0316c649375075282b540accfdf8365a4d6ff7f6534c7f482066a478450c",
+    "04-credential-inventory.rq": "a9c7500337c0be10a64041518559c3baebafd55cef87317c404ba05498e66d2c",
+    "02-counts-by-deployment.rq": "92a85b0f7e190d9514bbdc6aff68f1c2422bbe3b988e29c0f77b89b45b18570f",
+    "05-required-unsupported-fields.rq": "fdcc3005cc1803d6440d7f37027121ade59cd1b537eb0c36408fad3470fe16ae",
+    "01-shared-credentials.rq": "93bf8beda06e836ddba1afdc3edd3d41a6fb29a1e6d97a1d72dc9eff03fa02f6"
+  },
+  "ontology_import_sha256": {
+    "/ontology/honeypot.ttl": "c28cd8e13d1a1bc2a37c72518e2774238af93908e563af159b101c8cdbc095b8",
+    "/ontology/enrichment.ttl": "e0d86393e58483cac8d1feb79c2d027488441ade8378e9ad56568a984ff6b6d9",
+    "/cache/7202b04e37368bc35b71e2c3a40a2438b7581f83a1b77f2be551c3a37e2b8d3d.ttl": "2b26d70eb96716b4f76ef0f3a860974ad1f98616ada2578dcd8acf493fe68127",
+    "/cache/0aa678b51f72c038bec33aa4c58130f467a41ee7b41d513cf2919d646a2d5987.ttl": "0db97f22755993a636c53bb55fab9ceb8c48bff4d602972a45a4237c63b41481",
+    "/cache/ac60ea2e5587b7baa6978bbd91623ba45f1faefdef650d04f851f947d7e64fd1.ttl": "3d4b683c4be759c9026d41ef531801e19e67083afbea92691b698657c3604121",
+    "/cache/a55b16d90c60f4a1f7a3e7de5ebb4e99a115c9a5d38783faf07c3863b1749bbf.ttl": "8808c698f8d8498413f4979ff28d564d2b2804e5df1cf6ffd62006241c5e7f34",
+    "/cache/c9de71081f69bfdbf203fb122e5f72ca2196c204f36b5df11b8d3d2c50e7ac85.ttl": "aae925f5f973a902e4f598ce28bc1722b1327183581fa5a184074e7812b0c8f6",
+    "/cache/a1853d0937a1e1df52dc9bd1630b26c018c11922f28e125ab2f7ca7efbd30ce7.ttl": "6680471ff802f2ad1a192f0ec0bdca339854421c4badea4b83d5269f26c42225",
+    "/cache/fd8dfdfb23c170fba652693428bfc62df8181a031222c0366bde15363b80f0f2.ttl": "bc91886e5d0f1ef725c3c0314e5a16897ad2023ff1b33b166eceb1c8b1cec2f0",
+    "/cache/87dca7c0b085c80d5c65869f99ad791088dfe6ddfb1a634943b2e59c0743d2b6.ttl": "07252cf3b86f88488ed9d1735247e80dfb1c349feaf6da5f91d6cda7fc8b3cce",
+    "/cache/2e1f256e108596f49881d86600969dc4075b021f4a5db83aefbdaaec23638a46.ttl": "6facb6aa54bd03337865c82bd2523ee6d5bdf2df703ef3efe461c99b50c931de",
+    "/cache/87e6e23201a3889f4fabc051a8c82b68daf1b8d2fca857aef4b54533274999e0.ttl": "48d6baf36119a060687dd3c261976e0f300a8ff0af979403ad9398eeb45c3ae0",
+    "/cache/ef2d34b8fd20bb6efa28c5135534648c688cd9b080a5bb965c019520cc5b4a8e.ttl": "afdc5ace9e15cadf70aef1ac9044b3f3648e50a23e8570d211089fcd099b5a92",
+    "/cache/154e29a472251463b47bd65259f589daebde6ef306353bb27616fc5a8c51ca4b.ttl": "fd267d6da03a39db85e6e12912ba3fd2e5992af11a2b65d47cfff7548e02b9d6",
+    "/cache/fa63b5d752cf78b0c8654358f5c367295240e295700eb5bc71492cafc868c8ea.ttl": "8857c84d3af49effc16c44d7173063f97268b66158fe880bc02d0f1bf5bc7c29",
+    "/cache/81b95b21517fa8ed09a76d9217600696a3cc503ab22c75e4dc445dfca9a93810.ttl": "149de269de26239a315bea54ca40ff304fc22a5005b7d3503353a96114118d9b",
+    "/ontology/evidence.ttl": "3d5cda85654145df1de7d152aa64f7cf4f6c69409c4f5aada114dbe580d30343",
+    "/ontology/interaction.ttl": "17ee014561ed54cbd21b2ec8c95a2463b1f00a1c6e43d3846c5ac65aa28a20c7",
+    "/ontology/infrastructure.ttl": "c22202425a1a28d5642e9c9c244119259768b4c58df7982b0789f1feb6cf01cf"
+  },
+  "software_versions": {
+    "Ontop": "5.5.0",
+    "Fuseki": "6.3.0",
+    "PostgreSQL": "17"
+  },
+  "verified_on": "2026-12-05"
+}

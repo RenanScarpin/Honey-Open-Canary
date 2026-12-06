@@ -1,0 +1,28 @@
+name: honey-snapshot-publication
+services:
+  fuseki:
+    build:
+      context: ../..
+      dockerfile: fuseki/publication/Dockerfile
+    image: honey-snapshot-publication:6.3.0
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      SNAPSHOT_TOKEN: ${SNAPSHOT_TOKEN:?Set a private snapshot control token}
+      ALLOW_TEST_FAULTS: ${ALLOW_TEST_FAULTS:-0}
+    command: ["/input/imports.json", "/data/db"]
+    ports:
+      - "127.0.0.1:${SNAPSHOT_QUERY_PORT:-19305}:3030"
+      - "127.0.0.1:${SNAPSHOT_CONTROL_PORT:-19306}:3031"
+    volumes:
+      - publication-data:/data
+      - ../proof/generated:/input:ro
+      - ../../semantic/cache:/cache:ro
+networks:
+  default:
+    driver: bridge
+volumes:
+  publication-data:

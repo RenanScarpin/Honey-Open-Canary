@@ -3,3 +3,8 @@ cowrie/var/
 wordlists/
 /target
 __pycache__/
+/opencanary/.venv/
+/fuseki/proof/generated/
+/opencanary/generated/
+
+/federation/generated/

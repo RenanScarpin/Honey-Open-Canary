@@ -1,0 +1,13 @@
+# Diagnostic assertions only: never include this file in the production dataset.
+@prefix e: <https://w3id.org/honeystuff/evidence/> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix p: <urn:honey:fuseki-proof:> .
+
+# Actual ontology subproperty/domain/range semantics, without explicit types.
+p:observation e:describesObject p:object .
+
+# Negative gates: the selected RDFS policy must not masquerade as OWL inference.
+p:forward owl:inverseOf p:reverse .
+p:subject p:forward p:target .
+p:ClassA owl:equivalentClass p:ClassB .
+p:member a p:ClassA .

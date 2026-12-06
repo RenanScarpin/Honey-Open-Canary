@@ -1,0 +1,28 @@
+# Opt-in publication wiring check; combine with compose.yml. Root services stay unchanged.
+services:
+  web:
+    build:
+      context: ../..
+    image: honey-publication-web:stage7
+    entrypoint: [honey-web]
+    user: nobody
+    environment:
+      TARGET_HOST: ${PUBLICATION_HOST:-canary-contract.test}
+      SEMANTIC_DEPLOYMENT_ID: ${PUBLICATION_DEPLOYMENT_ID:-92379263-9148-4233-b242-2462ccffb024}
+      SEMANTIC_SPARQL_URL: http://fuseki:3030/ds/sparql
+      BIND: 0.0.0.0:8373
+  nginx:
+    build:
+      context: ../../nginx
+    environment:
+      TARGET_HOST: ${PUBLICATION_HOST:-canary-contract.test}
+      SPARQL_UPSTREAM: http://fuseki:3030/ds/sparql
+      RUST_UPSTREAM: http://web:8373
+    ports:
+      - "127.0.0.1:${PUBLICATION_HTTP_PORT:-19307}:80"
+      - "127.0.0.1:${PUBLICATION_HTTPS_PORT:-19308}:443"
+    depends_on:
+      fuseki:
+        condition: service_started
+      web:
+        condition: service_started

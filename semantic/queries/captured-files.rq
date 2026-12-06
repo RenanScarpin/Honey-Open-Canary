@@ -1,0 +1,21 @@
+PREFIX evidence: <https://w3id.org/honeystuff/evidence/>
+PREFIX core: <https://ontology.unifiedcyberontology.org/uco/core/>
+PREFIX observable: <https://ontology.unifiedcyberontology.org/uco/observable/>
+PREFIX types: <https://ontology.unifiedcyberontology.org/uco/types/>
+
+# Paths describe reported storage; they do not guarantee current availability.
+SELECT ?observation ?artifact ?path ?time ?url ?hashMethod ?digest
+WHERE {
+    ?observation evidence:hasSupportingArtifact ?artifact .
+    ?artifact a evidence:CapturedFile ; core:hasFacet/observable:filePath ?path .
+    OPTIONAL { ?observation evidence:observedAtTime ?time }
+    OPTIONAL {
+        ?observation evidence:requestedURL/core:hasFacet/observable:fullValue ?url
+    }
+    OPTIONAL {
+        ?artifact core:hasFacet/observable:hash ?hash .
+        ?hash types:hashMethod ?hashMethod ; types:hashValue ?digest
+    }
+}
+ORDER BY DESC(?time) ?artifact
+LIMIT 100

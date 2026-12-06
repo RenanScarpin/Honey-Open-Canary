@@ -1,0 +1,2 @@
+# Host-side SSH integration client only; not installed in the capture image.
+paramiko==4.0.0

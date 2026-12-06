@@ -1,0 +1,105 @@
+{
+  "contract_version": 1,
+  "namespace": "aee1f892-0996-44f5-92b6-21366ffb2646",
+  "deployment": "https://canary-contract.test/data/deployments/92379263-9148-4233-b242-2462ccffb024",
+  "vectors": [
+    {
+      "key": "dataset",
+      "kind": "datasets",
+      "name": "dataset:logical-current-v1",
+      "uuid": "29a6b490-d3bb-8698-8110-151b756ebcae",
+      "iri": "https://canary-contract.test/data/deployments/92379263-9148-4233-b242-2462ccffb024/datasets/29a6b490-d3bb-8698-8110-151b756ebcae"
+    },
+    {
+      "key": "record-0",
+      "kind": "records",
+      "name": "record:opencanary-jsonl-v1:stream:46d25355-e247-4931-81e8-dbf279998702:line:0",
+      "uuid": "4d72cf03-fefb-8a4c-8f91-83c8360a9dc6",
+      "iri": "https://canary-contract.test/data/deployments/92379263-9148-4233-b242-2462ccffb024/records/4d72cf03-fefb-8a4c-8f91-83c8360a9dc6"
+    },
+    {
+      "key": "observation-0",
+      "kind": "observations",
+      "name": "observation:opencanary-ssh-connection-v1:stream:46d25355-e247-4931-81e8-dbf279998702:line:0",
+      "uuid": "f4120fb9-383f-80ea-a741-f1547d5394b2",
+      "iri": "https://canary-contract.test/data/deployments/92379263-9148-4233-b242-2462ccffb024/observations/f4120fb9-383f-80ea-a741-f1547d5394b2"
+    },
+    {
+      "key": "connection-0",
+      "kind": "objects",
+      "name": "connection:opencanary-endpoints-v1:stream:46d25355-e247-4931-81e8-dbf279998702:line:0",
+      "uuid": "6c241b15-94a9-87ed-98a9-5272b99800ee",
+      "iri": "https://canary-contract.test/data/deployments/92379263-9148-4233-b242-2462ccffb024/objects/6c241b15-94a9-87ed-98a9-5272b99800ee"
+    },
+    {
+      "key": "record-1",
+      "kind": "records",
+      "name": "record:opencanary-jsonl-v1:stream:46d25355-e247-4931-81e8-dbf279998702:line:1",
+      "uuid": "0cd552b1-3228-83f7-aadf-5d734cce86ba",
+      "iri": "https://canary-contract.test/data/deployments/92379263-9148-4233-b242-2462ccffb024/records/0cd552b1-3228-83f7-aadf-5d734cce86ba"
+    },
+    {
+      "key": "observation-1",
+      "kind": "observations",
+      "name": "observation:opencanary-ssh-client-version-v1:stream:46d25355-e247-4931-81e8-dbf279998702:line:1",
+      "uuid": "af2af216-b280-8256-aa47-ea6ad8207ae8",
+      "iri": "https://canary-contract.test/data/deployments/92379263-9148-4233-b242-2462ccffb024/observations/af2af216-b280-8256-aa47-ea6ad8207ae8"
+    },
+    {
+      "key": "connection-1",
+      "kind": "objects",
+      "name": "connection:opencanary-endpoints-v1:stream:46d25355-e247-4931-81e8-dbf279998702:line:1",
+      "uuid": "987c3afd-be61-8417-992a-1e360324170c",
+      "iri": "https://canary-contract.test/data/deployments/92379263-9148-4233-b242-2462ccffb024/objects/987c3afd-be61-8417-992a-1e360324170c"
+    },
+    {
+      "key": "record-2",
+      "kind": "records",
+      "name": "record:opencanary-jsonl-v1:stream:46d25355-e247-4931-81e8-dbf279998702:line:2",
+      "uuid": "b50a5a20-c9a7-8247-a395-0c1251d87e47",
+      "iri": "https://canary-contract.test/data/deployments/92379263-9148-4233-b242-2462ccffb024/records/b50a5a20-c9a7-8247-a395-0c1251d87e47"
+    },
+    {
+      "key": "observation-2",
+      "kind": "observations",
+      "name": "observation:opencanary-ssh-password-attempt-v1:stream:46d25355-e247-4931-81e8-dbf279998702:line:2",
+      "uuid": "1ad57cb5-c189-8d60-8df0-9da8a78b0aba",
+      "iri": "https://canary-contract.test/data/deployments/92379263-9148-4233-b242-2462ccffb024/observations/1ad57cb5-c189-8d60-8df0-9da8a78b0aba"
+    },
+    {
+      "key": "connection-2",
+      "kind": "objects",
+      "name": "connection:opencanary-endpoints-v1:stream:46d25355-e247-4931-81e8-dbf279998702:line:2",
+      "uuid": "546d95a3-a335-8952-90ca-3fb0f4ba38fb",
+      "iri": "https://canary-contract.test/data/deployments/92379263-9148-4233-b242-2462ccffb024/objects/546d95a3-a335-8952-90ca-3fb0f4ba38fb"
+    },
+    {
+      "key": "address-203.0.113.10",
+      "kind": "objects",
+      "name": "object:opencanary-ip-literal-v1:203.0.113.10",
+      "uuid": "8379b9c2-a6d1-80f4-9247-a2571dd45067",
+      "iri": "https://canary-contract.test/data/deployments/92379263-9148-4233-b242-2462ccffb024/objects/8379b9c2-a6d1-80f4-9247-a2571dd45067"
+    },
+    {
+      "key": "address-192.0.2.10",
+      "kind": "objects",
+      "name": "object:opencanary-ip-literal-v1:192.0.2.10",
+      "uuid": "bc139c86-756c-82d5-9816-eee967c517c4",
+      "iri": "https://canary-contract.test/data/deployments/92379263-9148-4233-b242-2462ccffb024/objects/bc139c86-756c-82d5-9816-eee967c517c4"
+    },
+    {
+      "key": "address-2001:db8::20",
+      "kind": "objects",
+      "name": "object:opencanary-ip-literal-v1:2001:db8::20",
+      "uuid": "16100d7d-e846-805e-abd1-f6c41e99dd2c",
+      "iri": "https://canary-contract.test/data/deployments/92379263-9148-4233-b242-2462ccffb024/objects/16100d7d-e846-805e-abd1-f6c41e99dd2c"
+    },
+    {
+      "key": "address-2001:db8::10",
+      "kind": "objects",
+      "name": "object:opencanary-ip-literal-v1:2001:db8::10",
+      "uuid": "58b05926-f141-817f-af2e-a251a69190f9",
+      "iri": "https://canary-contract.test/data/deployments/92379263-9148-4233-b242-2462ccffb024/objects/58b05926-f141-817f-af2e-a251a69190f9"
+    }
+  ]
+}
