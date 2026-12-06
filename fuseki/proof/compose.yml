@@ -13,7 +13,6 @@ services:
     volumes:
       - proof-data:/data
       - ./generated:/input:ro
-      - ../../../honeypotOntology/ontology:/ontology:ro
       - ../../semantic/cache:/cache:ro
       - ../../opencanary/contract/example-expected.ttl:/example.ttl:ro
       - ./reasoning-probes.ttl:/probes.ttl:ro

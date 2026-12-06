@@ -253,7 +253,9 @@ class PipelineAcceptance(unittest.TestCase):
         address=next(final_asserted.subjects(RDF.type,O.IPv6Address))
         self.assertTrue(self.query(f'ASK {{ <{address}> a o:IPAddress }}')['boolean'])
         self.assertTrue(self.query('ASK { e:AuthenticationAccepted a e:AuthenticationOutcome . e:AuthenticationRejected a e:AuthenticationOutcome }')['boolean'])
-        self.assertTrue(self.query('ASK { <https://example.org/honeypot> a <http://www.w3.org/2002/07/owl#Ontology> }')['boolean'])
+        self.assertTrue(self.query('ASK { <https://w3id.org/honeystuff/> a <http://www.w3.org/2002/07/owl#Ontology> }')['boolean'])
+        self.assertTrue(self.query('ASK { <https://w3id.org/honeystuff/> <http://www.w3.org/2002/07/owl#versionIRI> <https://w3id.org/honeystuff/0.1.0> }')['boolean'])
+        self.assertFalse(self.query('ASK { ?s ?p ?o FILTER(STRSTARTS(STR(?s), "https://example.org/honeypot") || STRSTARTS(STR(?p), "https://example.org/honeypot") || STRSTARTS(STR(?o), "https://example.org/honeypot")) }')['boolean'])
         for p in ['authenticationOutcome','inSession','commandText']:
             self.assertFalse(self.query(f'ASK {{ ?s e:{p} ?v FILTER(STRSTARTS(STR(?s), "{self.local_prefix}")) }}')['boolean'])
         self.assertFalse(self.query(f'ASK {{ ?s a e:CommandObservation FILTER(STRSTARTS(STR(?s), "{self.local_prefix}")) }}')['boolean'])

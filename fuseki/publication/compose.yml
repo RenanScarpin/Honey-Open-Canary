@@ -20,7 +20,6 @@ services:
     volumes:
       - publication-data:/data
       - ../proof/generated:/input:ro
-      - ../../../honeypotOntology/ontology:/ontology:ro
       - ../../semantic/cache:/cache:ro
 networks:
   default:

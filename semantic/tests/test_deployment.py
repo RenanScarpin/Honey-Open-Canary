@@ -58,6 +58,10 @@ class ComposeDeployment(unittest.TestCase):
             self.assertNotIn('network_mode', service)
             if name not in {'nginx', 'opencanary'}:self.assertFalse(service.get('ports'), name)
         self.assertEqual(services['fuseki']['environment']['ALLOW_TEST_FAULTS'], '0')
+        mounts = {volume['target']: volume for volume in services['fuseki']['volumes']}
+        self.assertNotIn('/ontology', mounts)
+        self.assertTrue(mounts['/cache']['read_only'])
+        self.assertTrue(mounts['/input']['read_only'])
         self.assertEqual(services['publisher']['profiles'], ['publication-admin'])
         logs = next(v for v in services['publisher']['volumes'] if v['target'] == '/capture')
         self.assertTrue(logs['read_only'])

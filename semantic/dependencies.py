@@ -3,15 +3,16 @@
 import argparse
 import hashlib
 import json
+import re
 from pathlib import Path
 from urllib.request import Request, urlopen
 import xml.etree.ElementTree as ET
 
-from rdflib import Graph, RDF
+from rdflib import Graph, RDF, URIRef
 from rdflib.namespace import OWL
 
 
-DEFAULT_ONTOLOGY = Path(__file__).resolve().parents[2] / "honeypotOntology/ontology"
+ONTOLOGY_IRI = "https://w3id.org/honeystuff/0.1.0"
 CATALOG = "urn:oasis:names:tc:entity:xmlns:xml:catalog"
 
 
@@ -32,6 +33,22 @@ def upstream_url(iri):
     return iri.replace("http://", "https://", 1)
 
 
+def validate_ontology(iri, graph):
+    """Require each Honeystuff document to declare the requested pinned version."""
+    prefix = "https://w3id.org/honeystuff/"
+    if not iri.startswith(prefix):
+        return
+    if not re.fullmatch(re.escape(prefix) + r"(?:(?:infrastructure|interaction|evidence|enrichment)/)?0\.1\.0", iri):
+        raise ValueError(f"Unexpected Honeystuff dependency version: {iri}")
+    ontology = iri.rsplit("/", 1)[0]
+    if ontology == prefix.rstrip("/"):
+        ontology = prefix
+    subject = URIRef(ontology)
+    if ((subject, RDF.type, OWL.Ontology) not in graph
+            or set(graph.objects(subject, OWL.versionIRI)) != {URIRef(iri)}):
+        raise ValueError(f"Ontology version declaration mismatch: {iri}")
+
+
 def cache_import(iri, cache, offline):
     key = hashlib.sha256(iri.encode()).hexdigest()
     path, lock = cache / f"{key}.ttl", cache / f"{key}.json"
@@ -49,66 +66,62 @@ def cache_import(iri, cache, offline):
             content_type = response.headers.get("Content-Type", "")
         fmt = "xml" if "xml" in content_type or data.lstrip().startswith(b"<?xml") else "turtle"
         graph = Graph().parse(data=data, format=fmt, publicID=iri)
+        validate_ontology(iri, graph)
         graph.serialize(path, format="turtle")
         metadata = {"iri": iri, "url": url, "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
         lock.write_text(json.dumps(metadata, indent=2) + "\n")
     metadata = json.loads(lock.read_text())
     if metadata["iri"] != iri or metadata["sha256"] != hashlib.sha256(path.read_bytes()).hexdigest():
         raise ValueError(f"Dependency cache integrity failure: {iri}")
-    return Graph().parse(path, format="turtle"), path.name, metadata
+    graph = Graph().parse(path, format="turtle")
+    validate_ontology(iri, graph)
+    return graph, path.name, metadata
 
 
-def prepare_dependencies(ontology_dir, cache, offline=False):
-    cache.mkdir(parents=True, exist_ok=True)
-    local = {}
-    for path in sorted(ontology_dir.glob("*.ttl")):
-        graph = Graph().parse(path, format="turtle")
-        for subject in graph.subjects(RDF.type, OWL.Ontology):
-            local[str(subject)] = graph
-            for version in graph.objects(subject, OWL.versionIRI):
-                local[str(version)] = graph
-
-    visited, aliases, manifest = set(), {}, []
-    pending = ["https://example.org/honeypot"]
+def resolve_imports(cache, offline=True):
+    """Resolve only the pinned entry point's reachable import closure."""
+    pending, visited = [ONTOLOGY_IRI], set()
     while pending:
         iri = pending.pop()
         if iri in visited:
             continue
         visited.add(iri)
-        if iri in local:
-            graph = local[iri]
-        else:
-            graph, filename, metadata = cache_import(iri, cache, offline)
-            manifest.append(metadata)
-            aliases[iri] = filename
-            for subject in graph.subjects(RDF.type, OWL.Ontology):
-                aliases[str(subject)] = filename
-                for version in graph.objects(subject, OWL.versionIRI):
-                    aliases[str(version)] = filename
-        pending.extend(str(value) for value in graph.objects(None, OWL.imports))
+        graph, filename, metadata = cache_import(iri, cache, offline)
+        pending.extend(sorted(str(value) for value in graph.objects(None, OWL.imports)))
+        yield iri, graph, filename, metadata
 
-    # Relative paths match the sibling ontology/cache mounts used by both Compose files.
+
+def prepare_dependencies(cache, offline=False):
+    cache.mkdir(parents=True, exist_ok=True)
+    aliases, manifest = {}, []
+    for iri, graph, filename, metadata in resolve_imports(cache, offline):
+        manifest.append(metadata)
+        aliases[iri] = filename
+        for subject in graph.subjects(RDF.type, OWL.Ontology):
+            aliases[str(subject)] = filename
+            for version in graph.objects(subject, OWL.versionIRI):
+                aliases[str(version)] = filename
+
+    # Catalog paths are relative to this cache; no sibling checkout is required.
     # Original documents and owl:imports remain intact; no merged ontology is produced.
     ET.register_namespace("", CATALOG)
     root = ET.Element(f"{{{CATALOG}}}catalog", {"prefer": "public"})
     for iri, filename in sorted(aliases.items()):
         ET.SubElement(root, f"{{{CATALOG}}}uri", {"name": iri, "uri": filename})
-    ET.SubElement(root, f"{{{CATALOG}}}nextCatalog", {"catalog": "../ontology/catalog-v001.xml"})
     ET.indent(root)
     ET.ElementTree(root).write(cache / "catalog.xml", encoding="utf-8", xml_declaration=True)
     (cache / "manifest.json").write_text(json.dumps(
         sorted(manifest, key=lambda item: item["iri"]), indent=2
     ) + "\n")
-    print(f"Verified {len(manifest)} external dependencies; catalog: {cache / 'catalog.xml'}")
+    print(f"Verified {len(manifest)} ontology documents; catalog: {cache / 'catalog.xml'}")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--ontology-dir", type=Path, default=DEFAULT_ONTOLOGY)
     parser.add_argument("--cache", type=Path, default=Path(__file__).with_name("cache"))
     parser.add_argument("--offline", action="store_true")
     args = parser.parse_args()
     try:
-        prepare_dependencies(args.ontology_dir, args.cache, args.offline)
+        prepare_dependencies(args.cache, args.offline)
     except (OSError, ValueError) as exc:
         parser.exit(2, f"Dependency preparation failed: {exc}\n")

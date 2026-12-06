@@ -41,7 +41,7 @@ Source locator: `jsonl-v1:stream:{S}:line:{L}` as xsd:string. Namespace N plus t
 
 Changes to interpreted values do not rotate record IDs. A changed observation interpretation requires an explicit new observation-rule version. The chosen network interpretation has its own versioned seed. Keep record, observation and connection identities separate. Identical address literals may share an address object inside N; this is not host, actor or connection identity. Different spellings of an equivalent IP remain separate literal-address descriptors in this version.
 
-Facets are blank nodes attached through core:hasFacet. Their labels are not public identities, UUIDs or cross-response references. Compare rebuilt graphs by RDF graph equivalence, not serialized bytes or blank-node labels. All locally minted public instance IRIs have one of the paths above and must have outgoing descriptive triples and support the existing /description route. Vocabulary IRIs are preserved unchanged, including example.org placeholders; they are not deployment instance IRIs.
+Facets are blank nodes attached through core:hasFacet. Their labels are not public identities, UUIDs or cross-response references. Compare rebuilt graphs by RDF graph equivalence, not serialized bytes or blank-node labels. All locally minted public instance IRIs have one of the paths above and must have outgoing descriptive triples and support the existing /description route. Vocabulary IRIs use the published `https://w3id.org/honeystuff/` namespaces; they are not deployment instance IRIs.
 
 ## Common triples for every supported record
 

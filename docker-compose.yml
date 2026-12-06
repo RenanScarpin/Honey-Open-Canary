@@ -45,7 +45,6 @@ services:
     volumes:
       - publication-data:/data
       - ./fuseki/proof/generated:/input:ro
-      - ../honeypotOntology/ontology:/ontology:ro
       - ./semantic/cache:/cache:ro
 
   web:

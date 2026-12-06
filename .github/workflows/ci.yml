@@ -58,13 +58,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: Honey-Open-Canary
-      - name: checkout the tested ontology revision as a sibling
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: OGabiruuu/honeypotOntology
-          ref: 72a0170a80a052725234590838408ebb508fc8c8
-          path: honeypotOntology
-          persist-credentials: false
       - name: install semantic test requirements
         run: |
           python3 -m venv semantic/.venv
@@ -73,6 +66,8 @@ jobs:
         run: |
           semantic/.venv/bin/python semantic/dependencies.py
           semantic/.venv/bin/python semantic/dependencies.py --offline
+      - name: check pinned dependencies offline
+        run: semantic/.venv/bin/python -m unittest discover -s semantic/tests -p test_dependencies.py -v
       - name: check mapping, identities and publication offline
         run: |
           semantic/.venv/bin/python -m unittest discover -s opencanary/tests -p 'test_*.py' -v

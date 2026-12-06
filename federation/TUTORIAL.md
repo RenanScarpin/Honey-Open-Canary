@@ -1,5 +1,7 @@
 # Run and inspect the federation demonstration
 
+**Migration status:** OpenCanary now uses published Honeystuff 0.1.0. Cowrie migration and end-to-end federation validation are pending. The Cowrie-specific checkout/mount instructions below describe the earlier harness and are not required by the standalone OpenCanary stack. Historical evidence has not been rewritten.
+
 The launcher now also opens a browser-ready query workspace: follow [INTERFACE.md](INTERFACE.md) to inspect results as tables/charts. The curl and CLI steps below remain available.
 
 For persistent fixture/snapshot modes and real-data input requirements, see [SOURCES.md](SOURCES.md). This tutorial runs two independent local SPARQL sources and an empty federation coordinator. You can inspect the query files, submit them yourself with curl, see the returned bindings, and deliberately interrupt one source. The source data stays in PostgreSQL/Ontop and OpenCanary's materialized RDF/Fuseki; the coordinator does not import either dataset.
@@ -27,7 +29,7 @@ semantic/.venv/bin/python -m pip install -r semantic/requirements.txt
 semantic/.venv/bin/python semantic/dependencies.py --offline
 ```
 
-If the cache has not yet been acquired, run `semantic/.venv/bin/python semantic/dependencies.py` once, then repeat the offline check. Imports and the unpublished ontology are loaded from local files; `example.org` vocabulary IRIs are preserved. The launcher prepares Fuseki's import inventory automatically.
+If the cache has not yet been acquired, run `semantic/.venv/bin/python semantic/dependencies.py` once, then repeat the offline check. OpenCanary imports the published Honeystuff 0.1.0 closure from its integrity-checked cache at runtime. The launcher prepares Fuseki's import inventory automatically.
 
 ## 2. Start one isolated demo
 
@@ -116,10 +118,10 @@ Expected `triples`: `0`. You can query the sources individually as a comparison:
 
 ```bash
 curl --fail-with-body --show-error "$COWRIE_URL" \
-  --data-urlencode 'query=PREFIX e: <https://example.org/honeypot/evidence/> SELECT (COUNT(DISTINCT ?o) AS ?attempts) WHERE { ?o a e:AuthenticationObservation }' \
+  --data-urlencode 'query=PREFIX e: <https://w3id.org/honeystuff/evidence/> SELECT (COUNT(DISTINCT ?o) AS ?attempts) WHERE { ?o a e:AuthenticationObservation }' \
   -H 'Accept: application/sparql-results+json' | "$PY" -m json.tool
 curl --fail-with-body --show-error "$OPENCANARY_URL" \
-  --data-urlencode 'query=PREFIX e: <https://example.org/honeypot/evidence/> SELECT (COUNT(DISTINCT ?o) AS ?attempts) WHERE { ?o a e:AuthenticationObservation }' \
+  --data-urlencode 'query=PREFIX e: <https://w3id.org/honeystuff/evidence/> SELECT (COUNT(DISTINCT ?o) AS ?attempts) WHERE { ?o a e:AuthenticationObservation }' \
   -H 'Accept: application/sparql-results+json' | "$PY" -m json.tool
 ```
 

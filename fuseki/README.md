@@ -12,9 +12,9 @@ Run preparation with the existing semantic Python requirements and prepared depe
 semantic/.venv/bin/python fuseki/proof/prepare.py
 ```
 
-Preparation resolves the import closure starting at the local honeypot ontology, using local ontology/version IRIs and integrity-checked cached external documents. Missing imports fail offline; nothing is downloaded by this command. The generated file list and content-digest inventory are ignored prepared inputs under proof/generated/.
+Preparation resolves the import closure starting at `https://w3id.org/honeystuff/0.1.0`, using integrity-checked cached documents for Honeystuff and all external dependencies. Missing imports fail offline; nothing is downloaded by this command. The generated file list and content-digest inventory are ignored prepared inputs under proof/generated/.
 
-The loader reads those explicit mounted file paths with Jena's plain RDF loader. It does not dereference owl:imports or fetch vocabulary IRIs. The original ontology files, external cache, import statements and placeholder namespaces remain unchanged. The complete reachable closure is included in the effective query graph, so ontology definitions and imported named individuals are visible without a GRAPH clause.
+The loader reads those explicit mounted file paths with Jena's plain RDF loader. It does not dereference owl:imports or fetch vocabulary IRIs. The published ontology statements and unversioned term namespaces remain intact. No sibling ontology checkout is needed. The complete reachable closure is included in the effective query graph, so ontology definitions and imported named individuals are visible without a GRAPH clause.
 
 ## Reasoning policy: materialized Jena RDFS
 
@@ -38,7 +38,7 @@ docker compose -f fuseki/proof/compose.yml up -d --build
 HONEY_FUSEKI_PROOF=1 semantic/.venv/bin/python -m unittest discover -s fuseki/proof/tests -p test_endpoint.py -v
 ```
 
-The loader has networking disabled and mounts ontology, cache and examples read-only. The server publishes only its loopback proof port. It runs as UID/GID 10001 with a read-only root filesystem and writable TDB2 volume. The sole dataset service is query-only at /ds/sparql:
+The loader has networking disabled and mounts the cache and examples read-only. The server publishes only its loopback proof port. It runs as UID/GID 10001 with a read-only root filesystem and writable TDB2 volume. The sole dataset service is query-only at /ds/sparql:
 
 ```bash
 curl "http://127.0.0.1:${FUSEKI_PROOF_PORT}/ds/sparql" \

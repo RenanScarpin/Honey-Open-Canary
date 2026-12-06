@@ -104,7 +104,7 @@ class FusekiProof(unittest.TestCase):
             self.assertTrue(ask(f'ASK {{ e:{kind} a e:AuthenticationOutcome }}'))
         self.assertFalse(ask('ASK { ?s e:authenticationOutcome ?v }'))
         self.assertFalse(ask(f'ASK {{ ?s e:inSession ?v FILTER(STRSTARTS(STR(?s), "{self.base}")) }}'))
-        self.assertTrue(ask('ASK { <https://example.org/honeypot> a <http://www.w3.org/2002/07/owl#Ontology> }'))
+        self.assertTrue(ask('ASK { <https://w3id.org/honeystuff/> a <http://www.w3.org/2002/07/owl#Ontology> }'))
 
     def test_every_instance_supports_rust_style_construct_in_both_formats(self):
         rows = json.loads(query(f'''SELECT DISTINCT ?r WHERE {{

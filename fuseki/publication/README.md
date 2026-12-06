@@ -31,9 +31,11 @@ Native JSONL remains the source of truth. Retain private candidate bundles and c
 
 ## Start the standalone service
 
-From the repository root, prepare dependencies/imports as in the existing semantic setup, then:
+From the repository root, acquire the published Honeystuff 0.1.0 closure and verify it offline. No sibling ontology checkout is required:
 
 ```bash
+semantic/.venv/bin/python semantic/dependencies.py
+semantic/.venv/bin/python semantic/dependencies.py --offline
 semantic/.venv/bin/python fuseki/proof/prepare.py
 export COMPOSE_PROJECT_NAME=honey-snapshot-publication
 export SNAPSHOT_QUERY_PORT=19305

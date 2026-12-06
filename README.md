@@ -2,11 +2,11 @@
 
 SSH-only OpenCanary capture → native JSONL → deterministic RDF snapshots → Fuseki, with read-only `/sparql` queries and dereferenceable `/data/` descriptions through Rust and Nginx HTTPS. Snapshot publication is explicit; no background follower runs.
 
-The original honey deployment retains Cowrie/PostgreSQL/Ontop. This fork uses native JSONL and TDB2 instead. The ontology and its placeholder vocabulary IRIs are unchanged. Fuseki loads the local ontology/import closure offline and materializes Jena RDFS entailments; this is not full OWL reasoning or Ontop OWL 2 QL equivalence. See [the reasoning policy](fuseki/README.md).
+The original honey deployment retains Cowrie/PostgreSQL/Ontop. This fork uses native JSONL and TDB2 instead. Vocabulary terms use the published `https://w3id.org/honeystuff/` namespaces. Fuseki loads the local ontology/import closure offline and materializes Jena RDFS entailments; this is not full OWL reasoning or Ontop OWL 2 QL equivalence. See [the reasoning policy](fuseki/README.md).
 
 ## Setup
 
-Requirements: Docker Compose v2/Buildx, Python 3 with venv, and the ontology checkout beside this repository at `../honeypotOntology/ontology`. CI uses ontology revision `72a0170a80a052725234590838408ebb508fc8c8`.
+Requirements: Docker Compose v2/Buildx and Python 3 with venv. Preparation downloads the pinned ontology `https://w3id.org/honeystuff/0.1.0` and its imports into `semantic/cache`; no sibling ontology checkout is required. CI uses the same public version and verifies offline resolution. UCO 1.5.0 and PROV-O 20130430 remain unchanged.
 
 ```bash
 python3 -m venv semantic/.venv

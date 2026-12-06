@@ -19,8 +19,8 @@ class SnapshotChecks(unittest.TestCase):
         base='https://snapshot.test/data/deployments/'+deployment
         (folder/'cowrie.dump').write_bytes(b'PGDMPunit-test-placeholder')
         (folder/'mapping.ttl').write_text(f'<{base}> <urn:namespace> "{namespace.replace("-", "")}" .')
-        (folder/'facts.ttl').write_text(f'''@prefix e: <https://example.org/honeypot/evidence/> .
-@prefix i: <https://example.org/honeypot/infrastructure/> .
+        (folder/'facts.ttl').write_text(f'''@prefix e: <https://w3id.org/honeystuff/evidence/> .
+@prefix i: <https://w3id.org/honeystuff/infrastructure/> .
 <{base}> a i:HoneypotDeployment .
 <{base}/datasets/{uuid_v8(namespace,'dataset:logical-current-v1')}> a e:SourceDataset ; e:sourceDeployment <{base}> .''')
         value={'format_version':1,'archive':'cowrie.dump','archive_sha256':digest(folder/'cowrie.dump'),

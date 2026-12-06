@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[2]
 CONTRACT = ROOT / "opencanary/contract"
 sys.path.insert(0, str(ROOT / "semantic"))
 from identity import uuid_v8
+from dependencies import resolve_imports
 
 E = Namespace("https://w3id.org/honeystuff/evidence/")
 I = Namespace("https://w3id.org/honeystuff/infrastructure/")
@@ -108,14 +109,13 @@ class RDFContractExamples(unittest.TestCase):
                 self.assertNotIn("/artifacts/", str(node))
         self.assertEqual(len(self.graph), 68)
 
-    def test_vocabulary_terms_exist_in_local_ontology_and_cached_imports(self):
-        ontology = ROOT.parent / "honeypotOntology/ontology"
+    def test_vocabulary_terms_exist_in_pinned_import_closure(self):
         cache = ROOT / "semantic/cache"
         if not list(cache.glob("*.ttl")):
             self.skipTest("Prepare the ontology dependency cache first; this test never downloads imports")
         vocabulary = Graph()
-        for path in [*ontology.glob("*.ttl"), *cache.glob("*.ttl")]:
-            vocabulary.parse(path, format="turtle")
+        for _, graph, _, _ in resolve_imports(cache, offline=True):
+            vocabulary += graph
         for triple in self.graph:
             for node in triple:
                 if isinstance(node, URIRef) and any(str(node).startswith(str(prefix)) for prefix in [E, I, C, O]):

@@ -234,7 +234,7 @@ ontop.allowRetrievingBlackBoxViewMetadataFromDB=true
           'opencanary-fuseki':{'build':{'context':str(root),'dockerfile':'fuseki/publication/Dockerfile'},'image':'honey-federation-opencanary:6.3.0',
             'user':'10001:10001','read_only':True,'tmpfs':['/tmp'],'cap_drop':['ALL'],'security_opt':['no-new-privileges:true'],
             'environment':{'SNAPSHOT_TOKEN':token,'ALLOW_TEST_FAULTS':'0'},'command':['/input/imports.json','/data/db'],
-            'volumes':['canary-rdf:/data',bind(root/'fuseki/proof/generated','/input'),bind(root.parent/'honeypotOntology/ontology','/ontology'),bind(root/'semantic/cache','/cache')],
+            'volumes':['canary-rdf:/data',bind(root/'fuseki/proof/generated','/input'),bind(root/'semantic/cache','/cache')],
             'ports':[f'127.0.0.1:{ports[1]}:3030']},
           'publisher':{'profiles':['admin'],'build':{'context':str(root),'dockerfile':'opencanary/Dockerfile.publisher'},'image':'honey-federation-publisher:local',
             'user':'10001:10001','read_only':True,'tmpfs':['/tmp'],'environment':{'SNAPSHOT_TOKEN':token},

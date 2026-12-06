@@ -2,7 +2,11 @@
 
 The active pipeline is [OpenCanary JSONL → RDF → Fuseki](../README.md). This directory retains offline dependency/cache handling, deterministic identity helpers, generic ontology queries and deployment checks. PostgreSQL, JDBC, reader provisioning, Ontop and R2RML implementation have been removed; their history remains in Git.
 
-`dependencies.py` acquires external imports explicitly and verifies them with `--offline`. The existing cache/catalog and original ontology imports remain intact. `fuseki/proof/prepare.py` resolves the local ontology entry point and closure into a fingerprinted import list, mounted read-only by Fuseki. Placeholder vocabulary IRIs do not need to resolve online. CI tests ontology revision `72a0170a80a052725234590838408ebb508fc8c8`.
+`dependencies.py` downloads `https://w3id.org/honeystuff/0.1.0` and traverses its `owl:imports`, including UCO 1.5.0 and PROV-O 20130430, into `semantic/cache`. Each Honeystuff document must declare the requested `owl:versionIRI` and ontology identity. The cache verifies SHA-256 digests on every read. `--offline` fails if any reachable document is missing or invalid; it never requests the network. `--cache PATH` selects a separate cache directory. The former `--ontology-dir` option is retired.
+
+The generated `catalog.xml` maps ontology and version IRIs directly to cached files, without a sibling catalog or checkout. `manifest.json` records the reachable closure. `fuseki/proof/prepare.py` uses the same resolver offline to generate `imports.txt` and `imports.json` with `/cache/` paths and fingerprints. Fuseki reads only these verified files at runtime. Vocabulary term IRIs remain unversioned, for example `https://w3id.org/honeystuff/evidence/Observation`.
+
+After changing the pinned version, prepare dependencies and regenerate the import inventory, restart Fuseki with the new schema, and publish a fresh complete snapshot. Old candidates have a different schema fingerprint and must be rebuilt. The namespace migration does not rotate deployment or source identities.
 
 `identity.py --new` generates two initial identities; with `--deployment` and `--namespace` it inspects existing identities. The RFC 9562 SHA-256 UUID algorithm is unchanged. OpenCanary/Fuseki infrastructure identities are the default. SQL-template rendering is retired. [Publication metadata](../opencanary/PUBLICATION.md) describes deployment/source scope and configured software facts.
 

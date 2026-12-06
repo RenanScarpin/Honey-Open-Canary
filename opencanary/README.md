@@ -49,7 +49,7 @@ Missing, null and empty credential/banner fields must remain distinguishable. Do
 | `4001` | `LOG_SSH_REMOTE_VERSION_SENT`; `LOCALVERSION`, `REMOTEVERSION`, emitted when the SSH user-authentication service starts. | `ClientAttributeObservation` with the available remote client banner and valid network context. The local banner is not a client attribute. |
 | `4002` | `LOG_SSH_LOGIN_ATTEMPT`; `USERNAME`, `PASSWORD`, `LOCALVERSION`, `REMOTEVERSION`. | `AuthenticationObservation` with available presented values, logging time, supporting record and valid network context. |
 
-Every published observation has its own `SourceRecord`, source locator, dataset and deployment association. Source records must not be identified by credentials or endpoint tuples. Ontology terms retain their existing placeholder namespace IRIs; this work does not require publishing or renaming the ontology.
+Every published observation has its own `SourceRecord`, source locator, dataset and deployment association. Source records must not be identified by credentials or endpoint tuples. Ontology terms use the published `https://w3id.org/honeystuff/` namespaces; the schema is pinned to version 0.1.0.
 
 ### Authentication outcomes
 

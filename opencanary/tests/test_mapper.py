@@ -56,6 +56,9 @@ class Mapper(unittest.TestCase):
 
     def test_golden_graph_and_all_identity_vectors(self):
         report, graph = self.build()
+        for node in graph.all_nodes():
+            if isinstance(node, URIRef):
+                self.assertFalse(str(node).startswith("https://example.org/honeypot"), node)
         self.assertTrue(isomorphic(graph, Graph().parse(CONTRACT / 'example-expected.ttl')))
         vectors = json.loads((CONTRACT / 'identity-vectors.json').read_text())
         local = {node for s, _, o in graph for node in (s, o) if isinstance(node, URIRef)
