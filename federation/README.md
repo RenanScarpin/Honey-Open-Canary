@@ -9,6 +9,8 @@
 
 `demo.py` starts the browser interface and creates an isolated Cowrie SQL/Ontop source, OpenCanary native JSONL/RDF/Fuseki source, and empty query-only Fuseki coordinator. Actual SPARQL SERVICE clauses perform the remote joins. This fixture uses synthetic data; the preceding acceptance test separately covers real SSH capture and resource dereferencing. Generated credentials/configuration are ignored by Git and Docker's build context.
 
+Both sources load the published Honeystuff closure from `semantic/cache/`; the Cowrie entry point is selected from its XML catalog. No sibling ontology checkout is needed. After updating the launcher, choose a new demo directory because existing directories retain their generated Compose configuration.
+
 Quick start from the repository root after preparing the semantic Python environment/cache:
 
 ```bash

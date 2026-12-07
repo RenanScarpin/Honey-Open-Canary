@@ -1,0 +1,3 @@
+source	deployment	attempts	withOutcome	withSession
+Cowrie	https://cowrie-federation.test/data/deployments/5dc6ee46-12a8-421c-b901-1ae2d69aca1f	4	3	3
+OpenCanary	https://opencanary-federation.test/data/deployments/bd8fb83d-e63b-45f1-9449-2687e4a36d9a	6	0	0

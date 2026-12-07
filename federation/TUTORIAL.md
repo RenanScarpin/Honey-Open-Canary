@@ -1,6 +1,6 @@
 # Run and inspect the federation demonstration
 
-**Migration status:** OpenCanary now uses published Honeystuff 0.1.0. Cowrie migration and end-to-end federation validation are pending. The Cowrie-specific checkout/mount instructions below describe the earlier harness and are not required by the standalone OpenCanary stack. Historical evidence has not been rewritten.
+**Migration status:** Cowrie and OpenCanary use published Honeystuff 0.1.0 from the integrity-checked OpenCanary cache. End-to-end fixture federation, including source outage and recovery, passed on 6 December 2026; see [the published-cache validation](evidence/2026-12-06-published-cache/README.md). No sibling ontology checkout is required. Earlier evidence remains unchanged.
 
 The launcher now also opens a browser-ready query workspace: follow [INTERFACE.md](INTERFACE.md) to inspect results as tables/charts. The curl and CLI steps below remain available.
 
@@ -15,11 +15,10 @@ Use this layout, which matches the existing checkouts:
 ```text
 /home/renan/Documents/GitHub/
 ├── honey/
-├── Honey-Open-Canary/
-└── honeypotOntology/ontology/
+└── Honey-Open-Canary/
 ```
 
-You need Docker with Compose v2/Buildx and permission to use its socket, Python 3 with venv/pip, and curl. The tested original honey revision is `a7be794aedc4afd6b1a949e66b730ed24b2ee0fd`. The launcher checks the reviewed Cowrie fixture's digest and records hashes of the original mapping, facts, schema and role script. It reads those files without editing them. An unrelated honey checkout can be supplied with `start --honey /path/to/honey`.
+You need Docker with Compose v2/Buildx and permission to use its socket, Python 3 with venv/pip, and curl. The original historical run used honey revision `a7be794aedc4afd6b1a949e66b730ed24b2ee0fd`; the current validated revision and input hashes are recorded in the dated verification files. The launcher checks the reviewed Cowrie fixture's digest and records hashes of the original mapping, facts, schema and role script. It reads those files without editing them. An unrelated honey checkout can be supplied with `start --honey /path/to/honey`.
 
 ```bash
 cd /home/renan/Documents/GitHub/Honey-Open-Canary
@@ -29,7 +28,7 @@ semantic/.venv/bin/python -m pip install -r semantic/requirements.txt
 semantic/.venv/bin/python semantic/dependencies.py --offline
 ```
 
-If the cache has not yet been acquired, run `semantic/.venv/bin/python semantic/dependencies.py` once, then repeat the offline check. OpenCanary imports the published Honeystuff 0.1.0 closure from its integrity-checked cache at runtime. The launcher prepares Fuseki's import inventory automatically.
+If the cache has not yet been acquired, run `semantic/.venv/bin/python semantic/dependencies.py` once, then repeat the offline check. OpenCanary imports the published Honeystuff 0.1.0 closure from its integrity-checked cache at runtime. The launcher prepares Fuseki's import inventory automatically. Cowrie selects its cached entry point from the same XML catalog and mounts only that cache, its rendered inputs, and the role script. Use a new demo directory after updating the launcher: an existing directory retains its previously generated Compose configuration.
 
 ## 2. Start one isolated demo
 

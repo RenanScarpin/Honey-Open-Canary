@@ -1,0 +1,61 @@
+{
+  "recorded_at": "2026-12-06T23:19:38.659328+00:00",
+  "project": "honey-federation-6067eb7c5db6",
+  "runtime_directory": "Honey-Open-Canary/federation/generated/published-cache-2026-12-06",
+  "cowrie_container_command": [
+    "--port=8380",
+    "--mapping=/opt/ontop/input/mapping.ttl",
+    "--ontology=/opt/ontop/cache/b6c20154a758198b9eea9bf5a1e530c840140a90ace964ced4e656ed5ff93daa.ttl",
+    "--xml-catalog=/opt/ontop/cache/catalog.xml",
+    "--facts=/opt/ontop/input/facts.ttl",
+    "--properties=/opt/ontop/input/ontop.properties",
+    "--disable-portal-page"
+  ],
+  "cowrie_container_mounts": [
+    {
+      "Type": "bind",
+      "Source": "/Users/ogabiruuu/Documents/development/sem8/webSemantica/finalAssig/Honey-Open-Canary/federation/generated/published-cache-2026-12-06/cowrie-rendered",
+      "Destination": "/opt/ontop/input",
+      "RW": false
+    },
+    {
+      "Type": "bind",
+      "Source": "/Users/ogabiruuu/Documents/development/sem8/webSemantica/finalAssig/Honey-Open-Canary/semantic/cache",
+      "Destination": "/opt/ontop/cache",
+      "RW": false
+    },
+    {
+      "Type": "volume",
+      "Source": "/var/lib/docker/volumes/ef26c9313c177eda692fd5b4b9d5abb8138f4d5ca563ff59161ff92750d00f45/_data",
+      "Destination": "/tmp",
+      "RW": true
+    }
+  ],
+  "sibling_ontology_mount": false,
+  "launcher_sha256": "247886b40d164a8e570f7eeb3a889cbd50f20162a0ffe972080dbd29d2f3b5b5",
+  "regression_test_sha256": "ce2b53f4eae616de0582169970febbdde1b13ea456677e874e155c9db9771511",
+  "cache_catalog_sha256": "a98882b95230c23e1d75c7cf0572a59135f7e1210ddab1425cfc6716a8460fef",
+  "offline_suite": {
+    "run": 13,
+    "passed": 10,
+    "skipped": 3
+  },
+  "live_interface_suite": {
+    "run": 3,
+    "passed": 3
+  },
+  "results_sha256": {
+    "01-shared-credentials.json": "11dcf14f69c7ef84f0d0439d88d38b98701413370f9074344a044c52afc2dcd5",
+    "01-shared-credentials.tsv": "e29ef1b4be38fd2eeca159b0954bff3ee92097eed415a2eabf84ab515880636a",
+    "02-counts-by-deployment.json": "b021796b60416111557e0d681e8138a81134a7acbac58705a42545616c692c3f",
+    "02-counts-by-deployment.tsv": "7564e87dfd37bdb420c645e015f4ef78be4ead8a488d0fc5f0f589892787857a",
+    "03-source-address-context.json": "a6778605036edd92fd4e23e52dd35aa1521c75ebefb30e00e1900f3c44b0eea9",
+    "03-source-address-context.tsv": "9b342a8feaf751a27a073536b34e5499e84427f827f8a28c6723307cd1d82b82",
+    "04-credential-inventory.json": "f30ab2df1d6886d9c15dd5a5fc16f80936376851f0190c6250da7d0d4eddce2b",
+    "04-credential-inventory.tsv": "f3af9098f1ba43a409b57f8b4d97cba46235100188f0fa86a0c3c6266749801b",
+    "05-required-unsupported-fields.json": "df2e9a5782f4c3bceaf3ad2a258c4ef517de760ec78fedf33b60e2cdf104e358",
+    "05-required-unsupported-fields.tsv": "1747dc973a00012321a5e40a9f645b04da2f85617598a0d50f5ff7f30f5f1035",
+    "source-failure-proof.json": "d6530cdcde7844977f8b81f349e7b13a1404c58235b764ca0b4652e8a2971551",
+    "verification.json": "d8d77db43685dffc3c3258fe951f7f8794531d6f8a754a2295a97885009a4ab9"
+  }
+}

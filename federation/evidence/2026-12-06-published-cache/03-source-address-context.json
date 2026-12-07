@@ -1,0 +1,225 @@
+{
+  "head": {
+    "vars": [
+      "source",
+      "observation",
+      "username",
+      "password",
+      "sourceAddress",
+      "outcome",
+      "session"
+    ]
+  },
+  "results": {
+    "bindings": [
+      {
+        "source": {
+          "type": "literal",
+          "value": "Cowrie"
+        },
+        "observation": {
+          "type": "uri",
+          "value": "https://cowrie-federation.test/data/deployments/5dc6ee46-12a8-421c-b901-1ae2d69aca1f/observations/0b87a7ee-a6b2-82fc-a597-6688a56b25af"
+        },
+        "username": {
+          "type": "literal",
+          "value": "reader"
+        },
+        "outcome": {
+          "type": "uri",
+          "value": "https://w3id.org/honeystuff/evidence/AuthenticationRejected"
+        }
+      },
+      {
+        "source": {
+          "type": "literal",
+          "value": "Cowrie"
+        },
+        "observation": {
+          "type": "uri",
+          "value": "https://cowrie-federation.test/data/deployments/5dc6ee46-12a8-421c-b901-1ae2d69aca1f/observations/4912c909-e25d-8b37-aa78-44537a779372"
+        },
+        "username": {
+          "type": "literal",
+          "value": "root"
+        },
+        "password": {
+          "type": "literal",
+          "value": "synthetic-password"
+        },
+        "sourceAddress": {
+          "type": "literal",
+          "value": "203.0.113.10"
+        },
+        "outcome": {
+          "type": "uri",
+          "value": "https://w3id.org/honeystuff/evidence/AuthenticationAccepted"
+        },
+        "session": {
+          "type": "uri",
+          "value": "https://cowrie-federation.test/data/deployments/5dc6ee46-12a8-421c-b901-1ae2d69aca1f/sessions/c93072fb-35f0-884e-9777-3ab69e925686"
+        }
+      },
+      {
+        "source": {
+          "type": "literal",
+          "value": "Cowrie"
+        },
+        "observation": {
+          "type": "uri",
+          "value": "https://cowrie-federation.test/data/deployments/5dc6ee46-12a8-421c-b901-1ae2d69aca1f/observations/8f359001-8457-8d29-a8c4-42fd2bbcb0aa"
+        },
+        "username": {
+          "type": "literal",
+          "value": "root"
+        },
+        "password": {
+          "type": "literal",
+          "value": "wrong"
+        },
+        "sourceAddress": {
+          "type": "literal",
+          "value": "203.0.113.10"
+        },
+        "outcome": {
+          "type": "uri",
+          "value": "https://w3id.org/honeystuff/evidence/AuthenticationRejected"
+        },
+        "session": {
+          "type": "uri",
+          "value": "https://cowrie-federation.test/data/deployments/5dc6ee46-12a8-421c-b901-1ae2d69aca1f/sessions/c93072fb-35f0-884e-9777-3ab69e925686"
+        }
+      },
+      {
+        "source": {
+          "type": "literal",
+          "value": "Cowrie"
+        },
+        "observation": {
+          "type": "uri",
+          "value": "https://cowrie-federation.test/data/deployments/5dc6ee46-12a8-421c-b901-1ae2d69aca1f/observations/f229666d-e742-8b71-ae90-3083e5c56ea2"
+        },
+        "password": {
+          "type": "literal",
+          "value": ""
+        },
+        "sourceAddress": {
+          "type": "literal",
+          "value": "2001:db8::1"
+        },
+        "session": {
+          "type": "uri",
+          "value": "https://cowrie-federation.test/data/deployments/5dc6ee46-12a8-421c-b901-1ae2d69aca1f/sessions/9c7ab52a-86c4-8298-9e9c-c6a4f370fa7c"
+        }
+      },
+      {
+        "source": {
+          "type": "literal",
+          "value": "OpenCanary"
+        },
+        "observation": {
+          "type": "uri",
+          "value": "https://opencanary-federation.test/data/deployments/bd8fb83d-e63b-45f1-9449-2687e4a36d9a/observations/1ef4e494-ec52-8782-8b41-14c5d0b5f6ed"
+        },
+        "username": {
+          "type": "literal",
+          "value": "canary-only"
+        },
+        "password": {
+          "type": "literal",
+          "value": "demo-only-ç + & \""
+        },
+        "sourceAddress": {
+          "type": "literal",
+          "value": "2001:db8::20"
+        }
+      },
+      {
+        "source": {
+          "type": "literal",
+          "value": "OpenCanary"
+        },
+        "observation": {
+          "type": "uri",
+          "value": "https://opencanary-federation.test/data/deployments/bd8fb83d-e63b-45f1-9449-2687e4a36d9a/observations/20d88282-e6ad-81a3-9061-0c43fe02f8a4"
+        },
+        "username": {
+          "type": "literal",
+          "value": "root"
+        },
+        "password": {
+          "type": "literal",
+          "value": "synthetic-password"
+        },
+        "sourceAddress": {
+          "type": "literal",
+          "value": "203.0.113.10"
+        }
+      },
+      {
+        "source": {
+          "type": "literal",
+          "value": "OpenCanary"
+        },
+        "observation": {
+          "type": "uri",
+          "value": "https://opencanary-federation.test/data/deployments/bd8fb83d-e63b-45f1-9449-2687e4a36d9a/observations/5f8ce7db-4513-808d-acc8-77fdd38ee107"
+        }
+      },
+      {
+        "source": {
+          "type": "literal",
+          "value": "OpenCanary"
+        },
+        "observation": {
+          "type": "uri",
+          "value": "https://opencanary-federation.test/data/deployments/bd8fb83d-e63b-45f1-9449-2687e4a36d9a/observations/7089a034-ab7c-8388-99b5-690ff2b8a38d"
+        },
+        "username": {
+          "type": "literal",
+          "value": ""
+        }
+      },
+      {
+        "source": {
+          "type": "literal",
+          "value": "OpenCanary"
+        },
+        "observation": {
+          "type": "uri",
+          "value": "https://opencanary-federation.test/data/deployments/bd8fb83d-e63b-45f1-9449-2687e4a36d9a/observations/78c71eb9-a524-8a85-af39-31233df1eac1"
+        },
+        "username": {
+          "type": "literal",
+          "value": "root"
+        },
+        "password": {
+          "type": "literal",
+          "value": "synthetic-password"
+        },
+        "sourceAddress": {
+          "type": "literal",
+          "value": "203.0.113.10"
+        }
+      },
+      {
+        "source": {
+          "type": "literal",
+          "value": "OpenCanary"
+        },
+        "observation": {
+          "type": "uri",
+          "value": "https://opencanary-federation.test/data/deployments/bd8fb83d-e63b-45f1-9449-2687e4a36d9a/observations/dd95296e-cec2-82d4-9752-842d6449f89e"
+        },
+        "password": {
+          "type": "literal",
+          "value": ""
+        },
+        "sourceAddress": {
+          "type": "literal",
+          "value": "203.0.113.10"
+        }
+      }
+    ]
+  }
+}
