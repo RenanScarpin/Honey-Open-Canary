@@ -1,5 +1,7 @@
 # Federated honeypot ontology demonstration
 
+A subsequent Honeystuff 0.1.0 fixture run passed on 6 December 2026 using published cached artifacts for both sources, without a sibling ontology checkout; see [the published-cache validation record](evidence/2026-12-06-published-cache/README.md). The original report and evidence below describe the earlier run.
+
 **Executed successfully on 5 December 2026.** Standard SPARQL `SERVICE` queries combined two independently served datasets without importing them into the coordinator. This is the distributed query behavior defined by the [SPARQL 1.1 federation specification](https://www.w3.org/TR/sparql11-federated-query/).
 
 The Cowrie source used the original honey repository's synthetic SQL fixture, unchanged mappings and read-only PostgreSQL 17/Ontop 5.5.0 configuration. The OpenCanary source used the derivative's native-format synthetic JSONL, deterministic RDF mapper and transactional Fuseki 6.3.0 publication service. An empty Fuseki coordinator executed five query files against these endpoints. Original honey revision: `a7be794aedc4afd6b1a949e66b730ed24b2ee0fd`. Local ontology imports and placeholder vocabulary IRIs were preserved.

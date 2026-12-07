@@ -47,3 +47,29 @@ class DemonstrationChecks(unittest.TestCase):
                 with self.assertRaisesRegex(DemoError,'differs from the reviewed reference'):Demo(target).start(honey,[0,0,0])
                 run.assert_not_called()
             self.assertFalse(target.exists())
+
+    def test_cowrie_loads_published_cache_without_sibling_ontology(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / 'opencanary'
+            cache = root / 'semantic/cache'
+            cache.mkdir(parents=True)
+            (cache / 'release.ttl').write_text('cached ontology')
+            (cache / 'catalog.xml').write_text(
+                '<catalog xmlns="urn:oasis:names:tc:entity:xmlns:xml:catalog">'
+                '<uri name="https://w3id.org/honeystuff/" uri="release.ttl"/>'
+                '</catalog>')
+            folder = Path(temp) / 'runtime'
+            folder.mkdir()
+            (folder / 'state.json').write_text(json.dumps({
+                'project': 'honey-federation-123456789abc',
+                'database_password': 'fixture', 'reader_password': 'fixture',
+                'interface_url': 'http://127.0.0.1:19323/',
+                'mode': 'fixture', 'source_fingerprint': 'fixture', 'source_metadata': {}}))
+            runtime = Demo(folder)
+            with patch('demo.ROOT', root):
+                runtime.configure(Path(temp) / 'honey', [19320, 19321, 19322], 'fixture')
+            service = json.loads((folder / 'compose.json').read_text())['services']['cowrie-ontop']
+            self.assertIn('--ontology=/opt/ontop/cache/release.ttl', service['command'])
+            self.assertIn('--xml-catalog=/opt/ontop/cache/catalog.xml', service['command'])
+            self.assertFalse(any('honeypotOntology' in mount['source'] for mount in service['volumes']))
+            self.assertTrue(all(mount['read_only'] for mount in service['volumes']))

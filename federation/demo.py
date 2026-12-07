@@ -15,6 +15,7 @@ import time
 from urllib.error import HTTPError
 from urllib.request import ProxyHandler, Request, build_opener
 import uuid
+import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 import shutil
 
@@ -121,7 +122,7 @@ class Demo:
             state['interface_url']=f'http://127.0.0.1:{selected[3]}/'
             write_json(self.directory/'state.json',state)
             (self.directory/'endpoints.env').write_text(''.join(f'{key.upper()}_URL={value}\n' for key,value in endpoints.items())+'INTERFACE_URL='+state['interface_url']+'\n')
-            # Preparation reads the shared local ontology/cache, never changes its vocabulary IRIs.
+            # Preparation uses only the published ontology cache; vocabulary IRIs remain unchanged.
             rendered=self.directory/'cowrie-rendered'
             if mode=='fixture':
                 subprocess.run([sys.executable,str(honey/'semantic/identity.py'),'--render','--host','cowrie-federation.test',
@@ -217,6 +218,13 @@ ontop.allowRetrievingBlackBoxViewMetadataFromDB=true
     def configure(self,honey,ports,token):
         def bind(source,target):return {'type':'bind','source':str(source),'target':target,'read_only':True,'bind':{'create_host_path':False}}
         root=ROOT; d=self.directory;state=self.state()
+        cache = root / 'semantic/cache'
+        catalog = ET.parse(cache / 'catalog.xml')
+        entry = catalog.find("{urn:oasis:names:tc:entity:xmlns:xml:catalog}uri[@name='https://w3id.org/honeystuff/']")
+        filename = entry.get('uri', '') if entry is not None else ''
+        if not filename or Path(filename).name != filename or not (cache / filename).is_file():
+            raise DemoError('Missing cached Honeystuff entry point; run semantic/dependencies.py --offline')
+        ontology = '/opt/ontop/cache/' + filename
         services={
           'cowrie-db':{'image':'postgres:17','environment':{'POSTGRES_DB':'semantic_test','POSTGRES_USER':'fixture_admin','POSTGRES_PASSWORD':state['database_password']},
             'volumes':['cowrie-db:/var/lib/postgresql/data'],
@@ -226,10 +234,10 @@ ontop.allowRetrievingBlackBoxViewMetadataFromDB=true
             'volumes':[bind(honey/'semantic/database-role.sql','/role.sql')], 'depends_on':{'cowrie-init':{'condition':'service_completed_successfully'}}},
           'cowrie-ontop':{'build':{'context':str(honey/'semantic'),'dockerfile':'Dockerfile'},'image':'honey-federation-ontop:5.5.0',
             'environment':{'ONTOP_JAVA_ARGS':'-Dserver.address=0.0.0.0 -Djava.net.preferIPv4Stack=true'},
-            'command':['--port=8380','--mapping=/opt/ontop/input/mapping.ttl','--ontology=/opt/ontop/ontology/honeypot.ttl',
+            'command':['--port=8380','--mapping=/opt/ontop/input/mapping.ttl','--ontology='+ontology,
                        '--xml-catalog=/opt/ontop/cache/catalog.xml','--facts=/opt/ontop/input/facts.ttl',
                        '--properties=/opt/ontop/input/ontop.properties','--disable-portal-page'],
-            'volumes':[bind(d/'cowrie-rendered','/opt/ontop/input'),bind(root.parent/'honeypotOntology/ontology','/opt/ontop/ontology'),bind(root/'semantic/cache','/opt/ontop/cache')],
+            'volumes':[bind(d/'cowrie-rendered','/opt/ontop/input'),bind(root/'semantic/cache','/opt/ontop/cache')],
             'ports':[f'127.0.0.1:{ports[0]}:8380'],'depends_on':{'cowrie-reader':{'condition':'service_completed_successfully'}}},
           'opencanary-fuseki':{'build':{'context':str(root),'dockerfile':'fuseki/publication/Dockerfile'},'image':'honey-federation-opencanary:6.3.0',
             'user':'10001:10001','read_only':True,'tmpfs':['/tmp'],'cap_drop':['ALL'],'security_opt':['no-new-privileges:true'],
